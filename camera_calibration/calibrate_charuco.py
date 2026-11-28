@@ -62,7 +62,8 @@ def create_board(
     return board, dictionary
 
 
-def build_calibration_points(board, corners, ids):
+
+def build_calibration_points(board: cv2.aruco.CharucoBoard, corners, ids):
     board_corners = np.asarray(board.getChessboardCorners(), dtype=np.float32)
     corner_ids = np.asarray(ids, dtype=np.int32).reshape(-1)
     if corner_ids.size == 0:
@@ -157,6 +158,7 @@ def run(args: argparse.Namespace) -> int:
             charuco_ids = None
             corner_count = 0
             if marker_ids is not None and len(marker_ids):
+                # Interpolate the ChArUco corners based on the Aruco markers
                 _, charuco_corners, charuco_ids = (
                     cv2.aruco.interpolateCornersCharuco(
                         marker_corners, marker_ids, gray, board
