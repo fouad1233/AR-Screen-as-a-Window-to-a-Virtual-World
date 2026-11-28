@@ -11,20 +11,37 @@ different ArUco dictionary, pass that dictionary explicitly.
 
 ## Setup
 
-From the repository root:
+From the repository root, activate the project environment and install the
+dependencies:
 
 ```bash
-python3 -m pip install -r camera_calibration/requirements.txt
+source .venv/bin/activate
+python -m pip install -r camera_calibration/requirements.txt
 ```
 
 ## Capture and calibrate
 
+Run with the default camera and board settings:
+
 ```bash
-python3 camera_calibration/calibrate_charuco.py \
-  --source 0 \
-  --dictionary DICT_4X4_50 \
-  --output camera_calibration/camera_calibration.json
+python camera_calibration/calibrate_charuco.py
 ```
+
+For custom settings, create and run a calibrator from Python:
+
+```python
+from camera_calibration.calibrate_charuco import CharucoCalibrator
+
+calibrator = CharucoCalibrator(
+    source=0,
+    dictionary_name="DICT_4X4_50",
+    output="camera_calibration/camera_calibration.json",
+)
+calibrator.run()
+```
+
+The constructor also accepts board dimensions, square and marker sizes,
+minimum views, and minimum visible corners.
 
 Show the whole board clearly, then press **Space** to capture each view.
 Collect at least 12 views with the board at different positions, distances, and
