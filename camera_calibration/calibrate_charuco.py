@@ -191,6 +191,7 @@ class CharucoCalibrator:
         image_size: tuple[int, int],
     ) -> None:
         try:
+            # distortion is a 1D array of 5 coefficients: [k1, k2, p1, p2, k3]
             rms, camera_matrix, distortion, _, _ = cv2.calibrateCamera(
                 object_views, image_views, image_size, None, None
             )
