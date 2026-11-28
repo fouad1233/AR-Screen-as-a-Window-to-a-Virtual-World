@@ -50,6 +50,98 @@ minimum number of views is reached. The output contains `camera_matrix`
 (`K`), `distortion_coefficients`, image dimensions, board settings, and
 `rms_reprojection_error_px`.
 
+## How calibration works
+
+The board dimensions are known, so every detected ChArUco corner has a known
+3D position on the board, measured in millimetres. Each captured image provides
+the corresponding 2D pixel positions of those corners.
+
+OpenCV uses all captured views to find camera parameters that make the
+projected 3D corners line up with their detected 2D positions. The camera
+intrinsics and lens distortion are shared across views, while the board's
+rotation and translation change for each view:
+
+$$
+\mathbf{P}_{c,i} = R_i\,\mathbf{P}_{b} + \mathbf{t}_i
+$$
+
+Here, \(\mathbf{P}_{b}\) is a 3D board corner, and \(R_i\) and
+\(\mathbf{t}_i\) describe the board pose relative to the camera in view \(i\).
+These per-view poses are used during calibration but are not saved by this
+script. The script saves the shared camera matrix, distortion coefficients,
+and RMS reprojection error.
+
+## Camera projection and distortion
+
+After applying rotation and translation, write the point in camera
+coordinates as \(\mathbf{P}_c=(X_c,Y_c,Z_c)\). Divide by its depth to get
+normalized image coordinates:
+
+$$
+\begin{aligned}
+x &= \frac{X_c}{Z_c}, \qquad
+y &= \frac{Y_c}{Z_c}, \\
+r^2 &= x^2 + y^2
+\end{aligned}
+$$
+
+The standard five-coefficient OpenCV model uses coefficients in this order:
+`[k_1, k_2, p_1, p_2, k_3]`. The radial factor is:
+
+$$
+\text{radial} = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6
+$$
+
+Apply radial and tangential distortion to get `(xd, yd)`:
+
+$$
+\begin{aligned}
+x_d &= x\,\text{radial} + 2p_1xy + p_2(r^2 + 2x^2), \\
+y_d &= y\,\text{radial} + p_1(r^2 + 2y^2) + 2p_2xy
+\end{aligned}
+$$
+
+Finally, the intrinsic matrix converts the distorted normalized point to
+pixels:
+
+$$
+K =
+\begin{bmatrix}
+f_x & 0 & c_x \\
+0 & f_y & c_y \\
+0 & 0 & 1
+\end{bmatrix},
+\qquad
+\begin{bmatrix}u\\v\\1\end{bmatrix}
+=
+K
+\begin{bmatrix}x_d\\y_d\\1\end{bmatrix}
+$$
+
+`k_1`, `k_2`, and `k_3` describe radial distortion; `p_1` and `p_2` describe
+tangential distortion. Use these coefficients when projecting onto the
+original camera image. If you undistort the image or points first, do not apply
+the distortion a second time.
+
+The RMS reprojection error summarizes the pixel distance between detected and
+projected corners across all views:
+
+$$
+\mathrm{RMS}
+=
+\sqrt{
+\frac{1}{N}
+\sum_{j=1}^{N}
+\left[
+(u_j^{\mathrm{det}}-u_j^{\mathrm{proj}})^2
++(v_j^{\mathrm{det}}-v_j^{\mathrm{proj}})^2
+\right]
+}
+$$
+
+Here, \(N\) is the total number of detected corners. A lower RMS means the
+estimated camera model projects closer to the observed image points.
+
 The project targets RMS below 0.5 px. If the result is higher, check that the
 camera stays at a fixed resolution and focus, that the printed square and
 marker sizes are accurate, and that the captured views are sharp and varied.
