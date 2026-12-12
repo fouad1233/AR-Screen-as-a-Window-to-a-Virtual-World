@@ -43,10 +43,29 @@ public class OffAxisProjection : MonoBehaviour
         float t = (screenHeight / 2 - eyePosition.y) * n_dived_d; // top
 
         // print l, r, b, t for debugging
-        Debug.Log("l: " + l + ", r: " + r + ", b: " + b + ", t: " + t);
+        //Debug.Log("l: " + l + ", r: " + r + ", b: " + b + ", t: " + t);
 
+                // Off-axis projection matrix (OpenGL convention, Unity camera looks down -z)
+        Matrix4x4 P = Matrix4x4.zero;
+
+        P.m00 = 2f * n / (r - l);        // row 0, col 0: x scale
+        P.m02 = (r + l) / (r - l);       // row 0, col 2: x skew (off-axis)
+        P.m11 = 2f * n / (t - b);        // row 1, col 1: y scale
+        P.m12 = (t + b) / (t - b);       // row 1, col 2: y skew (off-axis)
+        P.m22 = -(f + n) / (f - n);      // row 2, col 2: depth (A)
+        P.m23 = -2f * f * n / (f - n);   // row 2, col 3: depth (B)
+        P.m32 = -1f;                     // row 3, col 2: w = -z_c
+
+        Debug.Log(P.ToString("F5"));
+
+        cam.projectionMatrix = P; // set the camera's projection matrix to the off-axis projection matrix
 
         
 
+    }
+
+    void OnDisable()
+    {
+        cam.ResetProjectionMatrix(); // reset the camera's projection matrix to the default when this script is disabled
     }
 }
