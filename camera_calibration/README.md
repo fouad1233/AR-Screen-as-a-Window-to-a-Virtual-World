@@ -41,12 +41,23 @@ calibrator.run()
 ```
 
 The constructor also accepts board dimensions, square and marker sizes,
-minimum views, and minimum visible corners.
+minimum and maximum views, minimum visible corners, and the two auto-capture
+thresholds (`still_px`, `new_view_px`).
 
-Show the whole board clearly, then press **Space** to capture each view.
-Collect at least 12 views with the board at different positions, distances, and
-tilts; include views near the image edges. Press **Q** to calibrate once the
-minimum number of views is reached. The output contains `camera_matrix`
+Views are captured automatically. Show the board, hold it still for a moment,
+then move or tilt it to a new pose and hold again. A view is taken when the
+detected corners moved less than `still_px` (default 2 px) since the previous
+frame, so the image is not motion-blurred, and on average more than
+`new_view_px` (default 50 px) from every view already captured, so it is a new
+pose. Vary position, distance, and tilt, and include views near the image
+edges.
+
+From the third view on, the camera is recalibrated after every captured view
+and the current RMS reprojection error is shown on screen (green below the
+0.5 px target, red above). Keep adding views until the RMS is low and stable,
+then press **Q** to save; Q works once at least 12 views are collected. New
+views stop being captured at 30. If nothing is captured while you hold still,
+raise `still_px`; if too many similar views are captured, raise `new_view_px`. The output contains `camera_matrix`
 (`K`), `distortion_coefficients`, image dimensions, board settings, and
 `rms_reprojection_error_px`.
 

@@ -4,11 +4,16 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+# Detection runs on the full-resolution frame; only the on-screen preview is
+# shrunk, because showing a 1920x1080 window costs ~28 ms per frame on macOS.
+PREVIEW_WIDTH = 960
 
 
 class CharucoCalibrator:
@@ -16,18 +21,25 @@ class CharucoCalibrator:
 
     def __init__(
         self,
-        source: int | str = 0,
+        source: int | str = 1,
         squares_x: int = 11,
         squares_y: int = 8,
         square_length_mm: float = 50.0,
         marker_length_mm: float = 30.0,
         dictionary_name: str = "DICT_4X4_50",
         min_views: int = 12,
+        max_views: int = 30,
         min_corners: int = 12,
+        still_px: float = 2.0,
+        new_view_px: float = 50.0,
         output: str | Path = "camera_calibration.json",
     ):
         if min_views < 3:
             raise ValueError("min_views must be at least 3.")
+        if max_views < min_views:
+            raise ValueError("max_views must be at least min_views.")
+        if still_px <= 0 or new_view_px <= 0:
+            raise ValueError("still_px and new_view_px must be greater than zero.")
         if min_corners < 4:
             raise ValueError("min_corners must be at least 4.")
         if squares_x < 2 or squares_y < 2:
@@ -44,7 +56,13 @@ class CharucoCalibrator:
         self.marker_length_mm = marker_length_mm
         self.dictionary_name = dictionary_name
         self.min_views = min_views
+        self.max_views = max_views
         self.min_corners = min_corners
+        # A view is captured automatically when the corners moved less than
+        # still_px since the previous frame (no motion blur) and, on average,
+        # more than new_view_px from every view captured so far (a new pose).
+        self.still_px = still_px
+        self.new_view_px = new_view_px
         self.output = Path(output)
         self.board, self.detector = self._create_detector()
 
@@ -86,6 +104,29 @@ class CharucoCalibrator:
         object_points = board_corners[corner_ids].reshape(-1, 1, 3)
         return object_points, image_points.reshape(-1, 1, 2)
 
+    @staticmethod
+    def _corner_map(corners: np.ndarray, ids: np.ndarray) -> dict[int, np.ndarray]:
+        """Map each ChArUco corner ID to its pixel position."""
+        points = np.asarray(corners, dtype=np.float32).reshape(-1, 2)
+        return dict(zip(np.asarray(ids).reshape(-1).tolist(), points))
+
+    @staticmethod
+    def _mean_shift(a: dict[int, np.ndarray], b: dict[int, np.ndarray]) -> float | None:
+        """Mean pixel distance of corners seen in both views; None if fewer than 4 are shared."""
+        shared = a.keys() & b.keys()
+        if len(shared) < 4:
+            return None
+        return float(np.mean([np.linalg.norm(a[i] - b[i]) for i in shared]))
+
+    def _is_new_view(
+        self, current: dict[int, np.ndarray], captured: list[dict[int, np.ndarray]]
+    ) -> bool:
+        for seen in captured:
+            shift = self._mean_shift(current, seen)
+            if shift is not None and shift < self.new_view_px:
+                return False
+        return True
+
     def _capture_views(
         self,
     ) -> tuple[list[np.ndarray], list[np.ndarray], tuple[int, int]]:
@@ -96,9 +137,17 @@ class CharucoCalibrator:
 
         object_views = []
         image_views = []
+        captured_maps: list[dict[int, np.ndarray]] = []
+        previous: dict[int, np.ndarray] | None = None
         image_size: tuple[int, int] | None = None
-        print("Point the camera at the entire board and vary its position and tilt.")
-        print("Press SPACE to capture a view; press Q when enough views are collected.")
+        live_rms: float | None = None
+        fps = 0.0
+        last_frame_time = time.perf_counter()
+        print("Point the camera at the board, hold it still, then move to a new pose.")
+        print(
+            "Views are captured automatically and the RMS updates after each one; "
+            f"press Q to save once {self.min_views} views are collected."
+        )
 
         try:
             while True:
@@ -129,15 +178,62 @@ class CharucoCalibrator:
                             frame, charuco_corners, charuco_ids, (0, 255, 0)
                         )
 
+                current = None
+                if corner_count >= self.min_corners:
+                    current = self._corner_map(charuco_corners, charuco_ids)
+                shift = None
+                if current is not None and previous is not None:
+                    shift = self._mean_shift(current, previous)
+                previous = current
+
                 if image_size is not None and frame_size != image_size:
                     status = "Resolution changed; restart capture."
-                elif corner_count < self.min_corners:
+                elif len(image_views) >= self.max_views:
+                    status = f"Reached {self.max_views} views; press Q to save."
+                elif current is None:
                     status = f"Detected {corner_count} corners; need {self.min_corners}."
+                elif shift is None or shift >= self.still_px:
+                    status = "Hold the board still."
+                elif not self._is_new_view(current, captured_maps):
+                    status = "Move or tilt the board to a new pose."
                 else:
-                    status = f"Detected {corner_count} corners; SPACE captures."
+                    try:
+                        object_view, image_view = self._calibration_points(
+                            charuco_corners, charuco_ids
+                        )
+                    except ValueError as exc:
+                        status = f"Skipped view: {exc}"
+                    else:
+                        image_size = frame_size
+                        object_views.append(object_view)
+                        image_views.append(image_view)
+                        captured_maps.append(current)
+                        status = f"Captured view {len(image_views)}."
+                        # Recalibrate with all views so far. The RMS only changes
+                        # when a view is added, so this runs once per capture
+                        # (~10-30 ms for 5-30 views), not on every frame.
+                        if len(image_views) >= 3:
+                            try:
+                                live_rms = cv2.calibrateCamera(
+                                    object_views, image_views, image_size, None, None
+                                )[0]
+                            except cv2.error:
+                                live_rms = None
+                        print(
+                            f"Captured view {len(image_views)} ({corner_count} corners)"
+                            + (f", RMS {live_rms:.4f} px." if live_rms is not None else ".")
+                        )
 
+                now = time.perf_counter()
+                instant_fps = 1.0 / max(now - last_frame_time, 1e-6)
+                fps = instant_fps if fps == 0.0 else 0.9 * fps + 0.1 * instant_fps
+                last_frame_time = now
+
+                preview = cv2.resize(
+                    frame, (PREVIEW_WIDTH, round(PREVIEW_WIDTH * height / width))
+                )
                 cv2.putText(
-                    frame,
+                    preview,
                     f"Views: {len(image_views)}/{self.min_views} | {status}",
                     (12, 28),
                     cv2.FONT_HERSHEY_SIMPLEX,
@@ -146,33 +242,28 @@ class CharucoCalibrator:
                     2,
                     cv2.LINE_AA,
                 )
-                cv2.imshow("ChArUco camera calibration", frame)
+                if live_rms is None:
+                    rms_text, rms_color = "RMS: needs 3 views", (200, 200, 200)
+                else:
+                    rms_text = f"RMS: {live_rms:.4f} px (target < 0.5)"
+                    rms_color = (0, 220, 0) if live_rms < 0.5 else (0, 0, 255)
+                cv2.putText(
+                    preview,
+                    f"{rms_text} | {fps:.0f} fps",
+                    (12, 58),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.62,
+                    rms_color,
+                    2,
+                    cv2.LINE_AA,
+                )
+                cv2.imshow("ChArUco camera calibration", preview)
                 key = cv2.waitKey(1) & 0xFF
 
                 if key == ord("q"):
                     if len(image_views) >= self.min_views:
                         break
                     print(f"Capture at least {self.min_views} views before quitting.")
-                elif key == ord(" ") and corner_count >= self.min_corners:
-                    # Save the current view if it has enough corners and Space was pressed.
-                    if image_size is None:
-                        image_size = frame_size
-                    if frame_size != image_size:
-                        print("Skipped view because the capture resolution changed.")
-                        continue
-                    try:
-                        object_view, image_view = self._calibration_points(
-                            charuco_corners, charuco_ids
-                        )
-                    except ValueError as exc:
-                        print(f"Skipped view: {exc}")
-                        continue
-                    object_views.append(object_view)
-                    image_views.append(image_view)
-                    print(
-                        f"Captured view {len(image_views)}/{self.min_views} "
-                        f"({corner_count} corners)."
-                    )
         finally:
             capture.release()
             cv2.destroyAllWindows()
