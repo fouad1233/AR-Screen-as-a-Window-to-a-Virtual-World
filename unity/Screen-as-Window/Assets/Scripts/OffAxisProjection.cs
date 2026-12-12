@@ -9,8 +9,8 @@ public class OffAxisProjection : MonoBehaviour
 
     private Camera cam;
     
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    // Awake is called once before the first execution of Update after the MonoBehaviour is created
+    void Awake()
     {
         //Debug.Log("I am alive and my name is " + myName);
         //Debug.Log("Screen size: " + screenWidth + " x " + screenHeight);
@@ -23,8 +23,8 @@ public class OffAxisProjection : MonoBehaviour
     // LateUpdate is called once per frame
     void LateUpdate()
     {
-        // take the eye position from the main camera and use it to calculate the off-axis projection matrix
-        Vector3 eyePosition = transform.position; // get the position of the main camera
+        // take the eye position from the this camera and use it to calculate the off-axis projection matrix
+        Vector3 eyePosition = transform.position; // get the position of the this camera
         
         float d = - eyePosition.z; // distance from the eye to the screen (assuming the screen is at z=0)
         if (d <= 0)
@@ -33,8 +33,8 @@ public class OffAxisProjection : MonoBehaviour
             return;
         }
 
-        float n = cam.nearClipPlane; // get the near clip plane from the main camera
-        float f = cam.farClipPlane; // get the far clip plane from the main camera
+        float n = cam.nearClipPlane; // get the near clip plane from the this camera
+        float f = cam.farClipPlane; // get the far clip plane from the this camera
 
         float n_dived_d = n / d; // calculate the ratio of near clip plane to distance from eye to screen
         float l = (-screenWidth / 2 - eyePosition.x) * n_dived_d; // left
@@ -56,7 +56,7 @@ public class OffAxisProjection : MonoBehaviour
         P.m23 = -2f * f * n / (f - n);   // row 2, col 3: depth (B)
         P.m32 = -1f;                     // row 3, col 2: w = -z_c
 
-        Debug.Log(P.ToString("F5"));
+        //Debug.Log(P.ToString("F5"));
 
         cam.projectionMatrix = P; // set the camera's projection matrix to the off-axis projection matrix
 
