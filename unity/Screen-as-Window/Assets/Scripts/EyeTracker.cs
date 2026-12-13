@@ -72,7 +72,14 @@ public class EyeTracker : MonoBehaviour
 
     void Update()
     {
-        if (webcam == null || !webcam.didUpdateThisFrame || webcam.width < 100) return;
+        if (webcam == null) return;
+        if (!webcam.didUpdateThisFrame || webcam.width < 100)
+        {
+            // No frames: playing=False -> camera permission / device busy; 16x16 -> no frame has arrived yet.
+            if (webcam.width < 100)
+                status = $"waiting for {webcam.deviceName}: playing={webcam.isPlaying}, {webcam.width}x{webcam.height}, {Time.time:F0} s";
+            return;
+        }
         int w = webcam.width, h = webcam.height;
 
         // A portrait picture (phone held upright) doesn't match the landscape calibration.
