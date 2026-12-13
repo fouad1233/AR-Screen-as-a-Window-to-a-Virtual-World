@@ -18,6 +18,11 @@ public class EyeTracker : MonoBehaviour
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";
     public bool showStatus = true;
 
+    [Header("Kalman filter (see KalmanFilter3D.cs)")]
+    public bool useKalman = true;
+    public float sigmaAcceleration = 1000f;                   // mm/s^2: smaller = smoother, more lag
+    public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement (depth is noisier)
+
     // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
     IntPtr capture;
     ScreenMarkerOverlay overlay;
@@ -32,6 +37,11 @@ public class EyeTracker : MonoBehaviour
     readonly float[] corners = new float[64 * 8];
     readonly double[] rvec = new double[3], tvec = new double[3], R = new double[9];
     string status = "waiting for camera";
+
+    readonly KalmanFilter3D kalman = new KalmanFilter3D();
+    float lastMeasurement = -1;
+    // Last second of raw and filtered eye positions, for the jitter readout (hold the phone still).
+    readonly Queue<Vector3> rawHistory = new Queue<Vector3>(), filteredHistory = new Queue<Vector3>();
 
     void Start()
     {
@@ -133,15 +143,35 @@ public class EyeTracker : MonoBehaviour
             (float)-(R[2] * tvec[0] + R[5] * tvec[1] + R[8] * tvec[2]));
         if (eyeW.z <= 0) { status = $"eye behind screen ({eyeW.z:F0} mm), ignored"; return; }
 
-        transform.position = new Vector3(eyeW.x, eyeW.y, -eyeW.z);  // W -> Unity: flip z
-        status = $"{markers} markers, eye W = ({eyeW.x:F0}, {eyeW.y:F0}, {eyeW.z:F0}) mm, camera {w}x{h} @ {fps:F0} fps";
+        // Kalman filter on the eye position. After a tracking gap, start again from the new measurement.
+        float now = Time.realtimeSinceStartup, dt = now - lastMeasurement;
+        if (lastMeasurement < 0 || dt > 0.5f) kalman.Reset();
+        lastMeasurement = now;
+        Vector3 filtered = useKalman ? kalman.Update(eyeW, dt, sigmaAcceleration, sigmaMeasurement) : eyeW;
+
+        transform.position = new Vector3(filtered.x, filtered.y, -filtered.z);  // W -> Unity: flip z
+        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, camera {w}x{h} @ {fps:F0} fps\n" +
+                 $"jitter (last 60 frames): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm";
+    }
+
+    // RMS distance of the last 60 positions from their mean (meaningful while the phone is held still).
+    static float Jitter(Queue<Vector3> history, Vector3 latest)
+    {
+        history.Enqueue(latest);
+        if (history.Count > 60) history.Dequeue();
+        Vector3 mean = Vector3.zero;
+        foreach (Vector3 p in history) mean += p;
+        mean /= history.Count;
+        float sum = 0;
+        foreach (Vector3 p in history) sum += (p - mean).sqrMagnitude;
+        return Mathf.Sqrt(sum / history.Count);
     }
 
     void OnGUI()
     {
         if (!showStatus) return;
         // Middle of the screen, away from the markers so it can't disturb detection.
-        GUI.Label(new Rect(Screen.width / 2 - 200, Screen.height / 2 - 10, 400, 20), status);
+        GUI.Label(new Rect(Screen.width / 2 - 250, Screen.height / 2 - 20, 500, 40), status);
     }
 
     void OnDisable()
