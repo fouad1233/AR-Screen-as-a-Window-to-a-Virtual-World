@@ -143,7 +143,8 @@ Run command in the file header.
 
 Two checks before a pose moves the camera:
 1. Reprojection error: project the marker corners with the found pose (ab_project_points),
-   RMS distance to the detected corners; > maxReprojectionPx (2 px, 0 = off) -> pose dropped.
+   RMS distance to the detected corners; > maxReprojectionPx (4 px, 0 = off) -> pose dropped.
+   After the window-height fix good poses reach ~4 px (Editor Game view loses the menu bar strip).
    First real test: 13.8 px -> every pose dropped. So the poses were bad all along (the cause
    of the jitter); S key saves a camera frame + corners (recordings/snapshot_*) to find out why.
 2. Kalman innovation gate: d2 = sum over axes of innovation^2 / S (chi-square, 3 dof);
