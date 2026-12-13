@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
+using System;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -13,20 +13,21 @@ public class EyeTracker : MonoBehaviour
     // PhoneCam sends the phone's picture into "OBS Virtual Camera". Part of the name is enough;
     // all camera names are printed in the Console.
     public string cameraName = "OBS Virtual Camera";
-    // OBS Virtual Camera offers only 1920x1080 @ 60 fps; asking for 30 fps gives no frames at all.
-    public int requestWidth = 1920, requestHeight = 1080, requestFps = 60;
+    public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";
     public bool showStatus = true;
 
-    WebCamTexture webcam;
+    // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
+    IntPtr capture;
     ScreenMarkerOverlay overlay;
     Dictionary<int, Vector3[]> markerCornersW;
     double[] K = new double[9], dist = new double[5];
     int calWidth, calHeight;
     bool kScaled;
 
-    Color32[] pixels;
+    byte[] pixels;
+    float fpsTime; long fpsFrames; float fps;
     readonly int[] ids = new int[64];
     readonly float[] corners = new float[64 * 8];
     readonly double[] rvec = new double[3], tvec = new double[3], R = new double[9];
@@ -38,16 +39,18 @@ public class EyeTracker : MonoBehaviour
         markerCornersW = overlay.MarkerCornersW();
         LoadCalibration(Path.Combine(Directory.GetCurrentDirectory(), calibrationPath));
 
-        string device = null;
-        foreach (WebCamDevice d in WebCamTexture.devices)
+        var names = new byte[2048];
+        int index = ArucoBridge.ab_camera_find(cameraName, names, names.Length);
+        Debug.Log("EyeTracker: cameras (OpenCV index, name):\n" + System.Text.Encoding.UTF8.GetString(names).TrimEnd('\0'));
+        if (index < 0) { status = $"no camera named \"{cameraName}\""; Debug.LogError(status); return; }
+        capture = ArucoBridge.ab_camera_open(index, requestWidth, requestHeight);
+        if (capture == IntPtr.Zero)
         {
-            Debug.Log($"EyeTracker: camera found: {d.name}");
-            if (device == null && d.name.Contains(cameraName)) device = d.name;
+            status = $"can't open camera {index}: allow Unity in System Settings > Privacy & Security > Camera, then restart Unity";
+            Debug.LogError(status);
+            return;
         }
-        if (device == null) { status = $"no camera named \"{cameraName}\""; Debug.LogError(status); return; }
-        Debug.Log($"EyeTracker: using {device}");
-        webcam = new WebCamTexture(device, requestWidth, requestHeight, requestFps);
-        webcam.Play();
+        Debug.Log($"EyeTracker: opened camera {index} ({cameraName})");
     }
 
     // The JSON has nested arrays, which JsonUtility can't read, so pull the numbers out with a regex.
@@ -73,15 +76,17 @@ public class EyeTracker : MonoBehaviour
 
     void Update()
     {
-        if (webcam == null) return;
-        if (!webcam.didUpdateThisFrame || webcam.width < 100)
+        if (capture == IntPtr.Zero) return;
+        ArucoBridge.ab_camera_size(capture, out int w, out int h);
+        if (w == 0) { status = $"camera open, waiting for the first frame ({Time.time:F0} s)"; return; }
+
+        // Camera fps over the last second, shown in the status text.
+        if (Time.time - fpsTime >= 1f)
         {
-            // No frames: playing=False -> camera permission / device busy; 16x16 -> no frame has arrived yet.
-            if (webcam.width < 100)
-                status = $"waiting for {webcam.deviceName}: playing={webcam.isPlaying}, {webcam.width}x{webcam.height}, {Time.time:F0} s";
-            return;
+            long frames = ArucoBridge.ab_camera_frames(capture);
+            fps = (frames - fpsFrames) / (Time.time - fpsTime);
+            fpsFrames = frames; fpsTime = Time.time;
         }
-        int w = webcam.width, h = webcam.height;
 
         // A portrait picture (phone held upright) doesn't match the landscape calibration.
         if ((w > h) != (calWidth > calHeight))
@@ -99,11 +104,9 @@ public class EyeTracker : MonoBehaviour
             }
         }
 
-        if (pixels == null || pixels.Length != w * h) pixels = new Color32[w * h];
-        webcam.GetPixels32(pixels);
-        GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        int n = ArucoBridge.ab_detect_markers(handle.AddrOfPinnedObject(), w, h, 1, ids, corners, ids.Length);
-        handle.Free();
+        if (pixels == null || pixels.Length != w * h * 4) pixels = new byte[w * h * 4];
+        if (ArucoBridge.ab_camera_read(capture, pixels, pixels.Length) == 0) return;  // no new frame yet
+        int n = ArucoBridge.ab_detect_markers(pixels, w, h, 0, ids, corners, ids.Length);
 
         // Pair each detected corner (pixels) with its known position on the screen (mm, W).
         var obj = new List<float>();
@@ -118,7 +121,7 @@ public class EyeTracker : MonoBehaviour
             }
         }
         int markers = obj.Count / 12;
-        if (markers < 2) { status = $"{markers} screen markers visible"; return; }  // ponytail: 2+ markers for a stable pose
+        if (markers < 2) { status = $"{markers} screen markers visible, camera {w}x{h} @ {fps:F0} fps"; return; }  // ponytail: 2+ markers for a stable pose
         if (ArucoBridge.ab_solve_pnp(obj.ToArray(), img.ToArray(), obj.Count / 3, K, dist, rvec, tvec) == 0)
         { status = "solvePnP failed"; return; }
 
@@ -131,7 +134,7 @@ public class EyeTracker : MonoBehaviour
         if (eyeW.z <= 0) { status = $"eye behind screen ({eyeW.z:F0} mm), ignored"; return; }
 
         transform.position = new Vector3(eyeW.x, eyeW.y, -eyeW.z);  // W -> Unity: flip z
-        status = $"{markers} markers, eye W = ({eyeW.x:F0}, {eyeW.y:F0}, {eyeW.z:F0}) mm";
+        status = $"{markers} markers, eye W = ({eyeW.x:F0}, {eyeW.y:F0}, {eyeW.z:F0}) mm, camera {w}x{h} @ {fps:F0} fps";
     }
 
     void OnGUI()
@@ -143,6 +146,7 @@ public class EyeTracker : MonoBehaviour
 
     void OnDisable()
     {
-        if (webcam != null) webcam.Stop();
+        if (capture != IntPtr.Zero) ArucoBridge.ab_camera_close(capture);
+        capture = IntPtr.Zero;
     }
 }

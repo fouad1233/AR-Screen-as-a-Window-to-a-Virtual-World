@@ -8,9 +8,9 @@ public static class ArucoBridge
 {
     const string Lib = "arucobridge";
 
-    // RGBA32 image -> DICT_4X4_50 markers. bottomUp = 1 for Unity textures.
+    // RGBA32 image -> DICT_4X4_50 markers. bottomUp = 1 for Unity textures, 0 for ab_camera_read frames.
     // corners: 8 floats per marker (TL, TR, BR, BL in pixels, top-left origin). Returns the count.
-    [DllImport(Lib)] public static extern int ab_detect_markers(IntPtr rgba, int width, int height, int bottomUp,
+    [DllImport(Lib)] public static extern int ab_detect_markers(byte[] rgba, int width, int height, int bottomUp,
                                                                 int[] ids, float[] corners, int maxMarkers);
 
     // Pose (SQPNP): object (n*3) + image (n*2) points -> rvec, tvec (object -> camera).
@@ -23,4 +23,15 @@ public static class ArucoBridge
                                                                  double[] K, double[] dist, float[] imagePoints);
 
     [DllImport(Lib)] public static extern int ab_find_homography(float[] src, float[] dst, int n, double[] H);
+
+    // Camera (OpenCV AVFoundation capture on a background thread, native/arucobridge/camera.mm).
+    // ab_camera_find: OpenCV index of the first camera whose name contains `name`, or -1;
+    // fills `names` with "index name" lines.
+    [DllImport(Lib)] public static extern int ab_camera_find(string name, byte[] names, int namesSize);
+    [DllImport(Lib)] public static extern IntPtr ab_camera_open(int index, int width, int height);
+    [DllImport(Lib)] public static extern void ab_camera_size(IntPtr camera, out int width, out int height);
+    // Latest frame as RGBA, top row first; 1 if `rgba` got a new frame.
+    [DllImport(Lib)] public static extern int ab_camera_read(IntPtr camera, byte[] rgba, int bufferBytes);
+    [DllImport(Lib)] public static extern long ab_camera_frames(IntPtr camera);
+    [DllImport(Lib)] public static extern void ab_camera_close(IntPtr camera);
 }
