@@ -26,7 +26,9 @@ public class EyeTracker : MonoBehaviour
 
     [Header("Outlier rejection")]
     public float maxReprojectionPx = 4f;  // RMS reprojection error of the marker corners; worse poses are dropped (0 = off). ponytail: 4 px measured worst good case (Game view strip), lower if a true-fullscreen build fixes it
-    public float gate = 16f;              // Kalman innovation gate, chi-square 3 dof (16 = ~0.1% false rejections)
+    // Kalman innovation gate, chi-square 3 dof (16 = ~0.1% false rejections), 0 = off.
+    // ponytail: off until sigmaMeasurement is measured (still recording); with a guessed sigma it drops good measurements.
+    public float gate = 0f;
     public int maxRejectedInARow = 10;    // then it's real fast motion: restart the filter there
 
     [Header("Recording (R key toggles, S key saves one camera frame for diagnosis)")]

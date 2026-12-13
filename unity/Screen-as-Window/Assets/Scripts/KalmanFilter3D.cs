@@ -10,7 +10,7 @@ using UnityEngine;
 // Innovation gate (outlier rejection): d2 = sum over axes of innovation^2 / S is chi-square
 // with 3 degrees of freedom for a good measurement; above `gate` the measurement is ignored
 // (state only predicted). After maxRejected rejections in a row it is taken as real fast
-// motion and the filter restarts from the measurement.
+// motion and the filter restarts from the measurement. gate <= 0 turns the gate off.
 public class KalmanFilter3D
 {
     readonly Axis x = new Axis(), y = new Axis(), z = new Axis();
@@ -32,8 +32,9 @@ public class KalmanFilter3D
         {
             x.Predict(dt, sigmaA); y.Predict(dt, sigmaA); z.Predict(dt, sigmaA);
             LastGateDistance = (float)(x.Gate(measured.x, sigmaM.x) + y.Gate(measured.y, sigmaM.y) + z.Gate(measured.z, sigmaM.z));
-            if (LastGateDistance > gate && ++rejectedInARow <= maxRejected) accepted = false;
-            else if (LastGateDistance > gate)
+            bool outlier = gate > 0 && LastGateDistance > gate;
+            if (outlier && ++rejectedInARow <= maxRejected) accepted = false;
+            else if (outlier)
             {
                 // Too many rejections: the eye really moved fast. Restart from here.
                 x.Init(measured.x, sigmaM.x); y.Init(measured.y, sigmaM.y); z.Init(measured.z, sigmaM.z);

@@ -150,6 +150,9 @@ Two checks before a pose moves the camera:
 2. Kalman innovation gate: d2 = sum over axes of innovation^2 / S (chi-square, 3 dof);
    d2 > gate (16, ~0.1 % false rejections) -> measurement ignored, state only predicted.
    After maxRejectedInARow (10) rejections it's real fast motion -> filter restarts there.
+   Real test: with the guessed sigmaMeasurement (3,3,8) the gate dropped good measurements and the
+   restarts made it jumpy (filtered jitter = raw). Now gate = 0 (off) until sigma is measured from a
+   still recording; reprojection check stays (it found the Game view bug).
 Status line shows reprojection px and rejection counts.
 Recording: R key (or Record in the Inspector) -> recordings/eye_<date>.csv, one row per camera frame:
 time_s, markers, raw_x/y/z, reproj_px, gate_d2, reason (ok / gate / reprojection / markers / pnp / behind),
