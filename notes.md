@@ -78,13 +78,17 @@ OpenCV for Unity's trial could not be downloaded (server cuts every download at 
 
 Build OpenCV once (static, only the needed modules, ~10 min on M1):
 source 4.12.0 from github.com/opencv/opencv -> ~/opencv-build, cmake with
-BUILD_SHARED_LIBS=OFF, BUILD_LIST=core,imgproc,calib3d,features2d,flann,objdetect,
+BUILD_SHARED_LIBS=OFF, BUILD_LIST=core,imgproc,calib3d,features2d,flann,objdetect,imgcodecs,videoio,
+WITH_AVFOUNDATION=ON, all image codecs (PNG/JPEG/TIFF/WEBP/...) OFF,
 WITH_KLEIDICV/IPP/OPENCL/... OFF, CMAKE_OSX_ARCHITECTURES=arm64, install to ~/opencv-build/install.
 
 native/arucobridge/arucobridge.cpp: 5 extern "C" functions
   ab_detect_markers (ArucoDetector, DICT_4X4_50, sub-pixel corners), ab_solve_pnp (SQPNP),
   ab_rodrigues, ab_project_points (reprojection error), ab_find_homography (compositing).
-native/arucobridge/build.sh -> Assets/Plugins/macOS/arucobridge.dylib (arm64, only system libs).
+native/arucobridge/camera.mm: ab_camera_find (by name, OpenCV's uniqueID order), ab_camera_open/read/size/
+  frames/close: OpenCV AVFoundation capture on a background thread, latest frame as RGBA.
+native/arucobridge/build.sh -> Assets/Plugins/macOS/arucobridge.dylib (arm64, only system libs/frameworks).
+Unity keeps the loaded dylib until the Editor restarts: after rebuilding, restart Unity.
 native/arucobridge/test_arucobridge.py: renders the screen markers from known eyes,
 runs the dylib, checks eye error < 5 mm (got 0.3-2.5 mm) and reprojection RMS < 1 px.
 SOLVEPNP_IPPE was 20 mm off when looking straight at the screen (planar ambiguity) -> SQPNP.
@@ -93,12 +97,13 @@ Assets/Scripts/ArucoBridge.cs: the [DllImport("arucobridge")] declarations.
 # 6- Eye position (fish-tank)
 
 Assets/Scripts/EyeTracker.cs on Eye Camera (needs ScreenMarkerOverlay on the same object).
-WebCamTexture chosen by name: cameraName = "OBS Virtual Camera" (PhoneCam sends the phone
-picture there; Unity's list: 0 OBS Virtual Camera, 1 FaceTime HD, 2 Iriun). Names are printed in the Console.
+Camera = our plugin (WebCamTexture got no frames from OBS Virtual Camera, which only offers
+1920x1080 @ 60 fps BGRA). Chosen by name: cameraName = "OBS Virtual Camera" (PhoneCam sends the phone
+picture there; OpenCV order: 0 Iriun, 1 OBS Virtual Camera, 2 FaceTime HD). Names are printed in the Console.
 Phone must stay landscape (or PhoneCam "Follow phone orientation" off), like the calibration;
 1920x1080 requested (= calibration size; K is scaled if the camera gives another size).
 Calibration read from camera_calibration/camera_calibration.json (path relative to the Unity project).
-Per frame: GetPixels32 -> ab_detect_markers -> corners of IDs 10-17 paired with
+Per new frame: ab_camera_read -> ab_detect_markers -> corners of IDs 10-17 paired with
 MarkerCornersW() -> ab_solve_pnp -> eye_W = -R^T t -> position = (x, y, -z).
 Needs 2+ screen markers; ignores poses with the eye behind the screen.
 Status text in the middle of the screen. No filtering yet (Kalman = next step).
