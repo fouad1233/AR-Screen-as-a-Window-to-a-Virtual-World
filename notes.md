@@ -46,3 +46,22 @@ y = -91 (1.5 mm below the screen bottom edge) avoids flicker with the bottom cub
 
 ## Materials
 All URP/Unlit (colour independent of lighting): Grid, Red, Yellow, Blue.
+
+# 4- Markers (monitor detection)
+
+All markers: ArUco DICT_4X4_50. Corner order everywhere = OpenCV order
+(top-left, top-right, bottom-right, bottom-left). Coordinates in W (mm, z = 0).
+
+## Paper frame (compositing mode)
+helper_tools/make_print_markers.py -> print_markers/print_markers.pdf + .json
+A3 landscape, print at 100 % (check the 100 mm bar). Cut out the screen-size
+hole (286.5 x 179 mm) from the bottom edge, glue to card, align the hole with
+the screen's visible area (show a white screen while aligning).
+IDs 0-7, 45 mm, 8 mm from the hole: 4 on top, 2 per side, none at the bottom (hinge).
+Corner coordinates: print_markers/print_markers.json.
+
+## On-screen markers (fish-tank mode)
+Assets/Scripts/ScreenMarkerOverlay.cs on Eye Camera, drawn with OnGUI over the render.
+IDs 10-17, 30 mm, white 4 mm quiet zone, tile touches the screen edge;
+clockwise from top-left: corners + edge middles. Corners: MarkerCornersW().
+Needs the Game view to cover the whole screen (16:10), else it logs a warning.
