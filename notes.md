@@ -70,3 +70,22 @@ Needs the Game view to cover the whole screen (16:10), else it logs a warning.
 Assets/Editor/FullscreenGameView.cs: Window > Fullscreen Game View (Cmd+Shift+Alt+F)
 opens a borderless Game view covering the display, toolbar hidden. Same shortcut closes it.
 macOS: System Settings > Control Center > "Automatically hide and show the menu bar" = Always.
+
+# 5- OpenCV binding (own native plugin)
+
+OpenCV for Unity's trial could not be downloaded (server cuts every download at 5 min,
+~130 KB/s, no resume), so the project uses its own small C wrapper.
+
+Build OpenCV once (static, only the needed modules, ~10 min on M1):
+source 4.12.0 from github.com/opencv/opencv -> ~/opencv-build, cmake with
+BUILD_SHARED_LIBS=OFF, BUILD_LIST=core,imgproc,calib3d,features2d,flann,objdetect,
+WITH_KLEIDICV/IPP/OPENCL/... OFF, CMAKE_OSX_ARCHITECTURES=arm64, install to ~/opencv-build/install.
+
+native/arucobridge/arucobridge.cpp: 5 extern "C" functions
+  ab_detect_markers (ArucoDetector, DICT_4X4_50, sub-pixel corners), ab_solve_pnp (SQPNP),
+  ab_rodrigues, ab_project_points (reprojection error), ab_find_homography (compositing).
+native/arucobridge/build.sh -> Assets/Plugins/macOS/arucobridge.dylib (arm64, only system libs).
+native/arucobridge/test_arucobridge.py: renders the screen markers from known eyes,
+runs the dylib, checks eye error < 5 mm (got 0.3-2.5 mm) and reprojection RMS < 1 px.
+SOLVEPNP_IPPE was 20 mm off when looking straight at the screen (planar ambiguity) -> SQPNP.
+Assets/Scripts/ArucoBridge.cs: the [DllImport("arucobridge")] declarations.
