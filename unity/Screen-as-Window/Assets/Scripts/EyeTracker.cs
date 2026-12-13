@@ -13,7 +13,8 @@ public class EyeTracker : MonoBehaviour
     // PhoneCam sends the phone's picture into "OBS Virtual Camera". Part of the name is enough;
     // all camera names are printed in the Console.
     public string cameraName = "OBS Virtual Camera";
-    public int requestWidth = 1920, requestHeight = 1080;
+    // OBS Virtual Camera offers only 1920x1080 @ 60 fps; asking for 30 fps gives no frames at all.
+    public int requestWidth = 1920, requestHeight = 1080, requestFps = 60;
     // Relative to the Unity project folder.
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";
     public bool showStatus = true;
@@ -45,7 +46,7 @@ public class EyeTracker : MonoBehaviour
         }
         if (device == null) { status = $"no camera named \"{cameraName}\""; Debug.LogError(status); return; }
         Debug.Log($"EyeTracker: using {device}");
-        webcam = new WebCamTexture(device, requestWidth, requestHeight, 30);
+        webcam = new WebCamTexture(device, requestWidth, requestHeight, requestFps);
         webcam.Play();
     }
 
