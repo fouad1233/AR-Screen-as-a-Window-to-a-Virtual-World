@@ -106,7 +106,9 @@ Calibration read from camera_calibration/camera_calibration.json (path relative 
 Per new frame: ab_camera_read -> ab_detect_markers -> corners of IDs 10-17 paired with
 MarkerCornersW() -> ab_solve_pnp -> eye_W = -R^T t -> position = (x, y, -z).
 Needs 2+ screen markers; ignores poses with the eye behind the screen.
-Status text in the middle of the screen. No filtering yet (Kalman = next step).
+Status text in the middle of the screen.
+Parallax check: moving right, far objects (blue sphere) shift right with you, objects at the
+screen plane stay put, objects in front of it shift left: shift = de * D / (d + D). Correct.
 The display size comes from Finder (osascript): Unity's GetBoundsOfDesktopAtPoint throws
 "Not implemented on OSX". The shortcut closes any open fullscreen view (found by title / hidden toolbar).
 
@@ -116,3 +118,16 @@ which has no camera usage text, so access is denied silently and Unity never sho
 Privacy & Security > Camera. Start the Editor directly instead (Unity Hub can stay open):
   open -a /Applications/Unity/Hub/Editor/6000.6.3f1/Unity.app --args -projectPath <repo>/unity/Screen-as-Window
 First Play asks for camera access -> Allow -> stop and Play again.
+
+# 7- Kalman filter + jitter
+
+Assets/Scripts/KalmanFilter3D.cs: constant-velocity Kalman filter, one per axis, state [p, v].
+  predict p += v dt, P = F P F^T + Q, Q = sigmaA^2 [[dt^4/4, dt^3/2], [dt^3/2, dt^2]]
+  update  K = P H^T / (P00 + sigmaM^2), H = [1 0]
+EyeTracker: useKalman, sigmaAcceleration = 1000 mm/s^2 (smaller = smoother, more lag),
+sigmaMeasurement = (3, 3, 8) mm (depth is noisier). dt = real time between measurements;
+filter resets after a 0.5 s tracking gap.
+Jitter readout: RMS distance of the last 60 raw / filtered positions from their mean, in mm
+(hold the phone still -> numbers for the report).
+Check: unity/Screen-as-Window/Tests~/KalmanFilterCheck.cs (synthetic: still jitter 8.9 -> 4.4 mm,
+moving 200 mm/s max error 4.3 mm). Run command in the file header.
