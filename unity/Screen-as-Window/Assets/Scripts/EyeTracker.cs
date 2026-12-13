@@ -25,11 +25,11 @@ public class EyeTracker : MonoBehaviour
     public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement (depth is noisier)
 
     [Header("Outlier rejection")]
-    public float maxReprojectionPx = 2f;  // RMS reprojection error of the marker corners; worse poses are dropped
+    public float maxReprojectionPx = 2f;  // RMS reprojection error of the marker corners; worse poses are dropped (0 = off)
     public float gate = 16f;              // Kalman innovation gate, chi-square 3 dof (16 = ~0.1% false rejections)
     public int maxRejectedInARow = 10;    // then it's real fast motion: restart the filter there
 
-    [Header("Recording (R key toggles)")]
+    [Header("Recording (R key toggles, S key saves one camera frame for diagnosis)")]
     public bool record;
     public string recordFolder = "../../recordings";  // relative to the Unity project folder
 
@@ -54,6 +54,7 @@ public class EyeTracker : MonoBehaviour
     readonly Queue<Vector3> rawHistory = new Queue<Vector3>(), filteredHistory = new Queue<Vector3>();
     int rejectedReprojection, rejectedGate;
     StreamWriter csv;
+    bool saveSnapshot;
 
     void Start()
     {
@@ -99,6 +100,7 @@ public class EyeTracker : MonoBehaviour
     void Update()
     {
         if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) record = !record;
+        if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame) saveSnapshot = true;
         if (record && csv == null) StartRecording();
         if (!record && csv != null) StopRecording();
 
@@ -133,6 +135,7 @@ public class EyeTracker : MonoBehaviour
         if (pixels == null || pixels.Length != w * h * 4) pixels = new byte[w * h * 4];
         if (ArucoBridge.ab_camera_read(capture, pixels, pixels.Length) == 0) return;  // no new frame yet
         int n = ArucoBridge.ab_detect_markers(pixels, w, h, 0, ids, corners, ids.Length);
+        if (saveSnapshot) { saveSnapshot = false; SaveSnapshot(w, h, n); }
 
         // Pair each detected corner (pixels) with its known position on the screen (mm, W).
         var obj = new List<float>();
@@ -169,7 +172,7 @@ public class EyeTracker : MonoBehaviour
         float reproj = (float)Math.Sqrt(sq / (proj.Length / 2));
 
         if (eyeW.z <= 0) { status = $"eye behind screen ({eyeW.z:F0} mm), ignored"; Log(now, markers, "behind", eyeW, reproj); return; }
-        if (reproj > maxReprojectionPx)
+        if (maxReprojectionPx > 0 && reproj > maxReprojectionPx)
         {
             rejectedReprojection++;
             status = $"pose rejected: reprojection {reproj:F2} px > {maxReprojectionPx} px";
@@ -203,6 +206,32 @@ public class EyeTracker : MonoBehaviour
         string V(Vector3? v) => v.HasValue ? $"{v.Value.x:F2},{v.Value.y:F2},{v.Value.z:F2}" : ",,";
         csv.WriteLine(FormattableString.Invariant(
             $"{t:F4},{markers},{V(raw)},{(float.IsNaN(reproj) ? "" : reproj.ToString("F3", System.Globalization.CultureInfo.InvariantCulture))},{(reason == "ok" || reason == "gate" ? kalman.LastGateDistance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "")},{reason},{V(filtered)}"));
+    }
+
+    // Saves the camera frame (PNG) and what the tracker used (JSON) next to the recordings.
+    void SaveSnapshot(int w, int h, int n)
+    {
+        string folder = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), recordFolder));
+        Directory.CreateDirectory(folder);
+        string name = Path.Combine(folder, $"snapshot_{DateTime.Now:yyyyMMdd_HHmmss}");
+
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        var flipped = new byte[pixels.Length];  // Texture2D rows start at the bottom
+        for (int y = 0; y < h; y++) Buffer.BlockCopy(pixels, y * w * 4, flipped, (h - 1 - y) * w * 4, w * 4);
+        tex.LoadRawTextureData(flipped);
+        File.WriteAllBytes(name + ".png", tex.EncodeToPNG());
+        Destroy(tex);
+
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string Nums(IEnumerable<double> v) => string.Join(", ", System.Linq.Enumerable.Select(v, x => x.ToString("R", inv)));
+        var markers = new List<string>();
+        for (int i = 0; i < n; i++)
+            markers.Add($"{{\"id\": {ids[i]}, \"corners_px\": [{Nums(System.Linq.Enumerable.Select(new ArraySegment<float>(corners, i * 8, 8), x => (double)x))}]}}");
+        File.WriteAllText(name + ".json",
+            $"{{\"image_size\": [{w}, {h}], \"game_view_px\": [{Screen.width}, {Screen.height}],\n" +
+            $" \"overlay_mm\": [{overlay.screenWidthMm.ToString(inv)}, {overlay.screenHeightMm.ToString(inv)}, {overlay.markerMm.ToString(inv)}, {overlay.quietMm.ToString(inv)}],\n" +
+            $" \"K\": [{Nums(K)}], \"dist\": [{Nums(dist)}],\n \"markers\": [\n  {string.Join(",\n  ", markers)}]}}\n");
+        Debug.Log($"EyeTracker: saved {name}.png/.json ({n} markers)");
     }
 
     void StartRecording()

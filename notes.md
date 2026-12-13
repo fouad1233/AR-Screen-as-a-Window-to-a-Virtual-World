@@ -137,7 +137,9 @@ Run command in the file header.
 
 Two checks before a pose moves the camera:
 1. Reprojection error: project the marker corners with the found pose (ab_project_points),
-   RMS distance to the detected corners; > maxReprojectionPx (2 px) -> pose dropped.
+   RMS distance to the detected corners; > maxReprojectionPx (2 px, 0 = off) -> pose dropped.
+   First real test: 13.8 px -> every pose dropped. So the poses were bad all along (the cause
+   of the jitter); S key saves a camera frame + corners (recordings/snapshot_*) to find out why.
 2. Kalman innovation gate: d2 = sum over axes of innovation^2 / S (chi-square, 3 dof);
    d2 > gate (16, ~0.1 % false rejections) -> measurement ignored, state only predicted.
    After maxRejectedInARow (10) rejections it's real fast motion -> filter restarts there.
