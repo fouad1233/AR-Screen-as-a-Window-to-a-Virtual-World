@@ -107,3 +107,12 @@ Per new frame: ab_camera_read -> ab_detect_markers -> corners of IDs 10-17 paire
 MarkerCornersW() -> ab_solve_pnp -> eye_W = -R^T t -> position = (x, y, -z).
 Needs 2+ screen markers; ignores poses with the eye behind the screen.
 Status text in the middle of the screen. No filtering yet (Kalman = next step).
+The display size comes from Finder (osascript): Unity's GetBoundsOfDesktopAtPoint throws
+"Not implemented on OSX". The shortcut closes any open fullscreen view (found by title / hidden toolbar).
+
+## Camera permission (macOS)
+Unity started from Unity Hub can't get the camera: macOS asks the responsible app (Unity Hub),
+which has no camera usage text, so access is denied silently and Unity never shows up under
+Privacy & Security > Camera. Start the Editor directly instead (Unity Hub can stay open):
+  open -a /Applications/Unity/Hub/Editor/6000.6.3f1/Unity.app --args -projectPath <repo>/unity/Screen-as-Window
+First Play asks for camera access -> Allow -> stop and Play again.
