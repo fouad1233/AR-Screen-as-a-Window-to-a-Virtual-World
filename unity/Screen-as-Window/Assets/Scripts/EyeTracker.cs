@@ -16,7 +16,7 @@ public class EyeTracker : MonoBehaviour
     public string cameraName = "OBS Virtual Camera";
     public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
-    public string calibrationPath = "../../camera_calibration/camera_calibration.json";
+    public string calibrationPath = "../../camera_calibration/camera_calibration.json";  // Editor only; a build reads StreamingAssets
     public bool showStatus = true;
 
     [Header("Kalman filter (see KalmanFilter3D.cs)")]
@@ -33,7 +33,7 @@ public class EyeTracker : MonoBehaviour
 
     [Header("Recording (R key toggles, S key saves one camera frame for diagnosis)")]
     public bool record;
-    public string recordFolder = "../../recordings";  // relative to the Unity project folder
+    public string recordFolder = "../../recordings";  // relative to the Unity project folder (Editor); a build uses recordings/ next to the .app
 
     // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
     IntPtr capture;
@@ -63,7 +63,9 @@ public class EyeTracker : MonoBehaviour
     {
         overlay = GetComponent<ScreenMarkerOverlay>();
         markerCornersW = overlay.MarkerCornersW();
-        LoadCalibration(Path.Combine(Directory.GetCurrentDirectory(), calibrationPath));
+        // The macOS build (Build > macOS Fullscreen App) copies the calibration into StreamingAssets.
+        LoadCalibration(Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), calibrationPath)
+                                             : Path.Combine(Application.streamingAssetsPath, "camera_calibration.json"));
 
         var names = new byte[2048];
         int index = ArucoBridge.ab_camera_find(cameraName, names, names.Length);
@@ -102,6 +104,7 @@ public class EyeTracker : MonoBehaviour
 
     void Update()
     {
+        if (!Application.isEditor && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Application.Quit();
         if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) record = !record;
         if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame) saveSnapshot = true;
         if (record && csv == null) StartRecording();
@@ -219,7 +222,7 @@ public class EyeTracker : MonoBehaviour
     // Saves the camera frame (PNG) and what the tracker used (JSON) next to the recordings.
     void SaveSnapshot(int w, int h, int n)
     {
-        string folder = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), recordFolder));
+        string folder = Path.GetFullPath(RecordFolder());
         Directory.CreateDirectory(folder);
         string name = Path.Combine(folder, $"snapshot_{DateTime.Now:yyyyMMdd_HHmmss}");
 
@@ -242,9 +245,13 @@ public class EyeTracker : MonoBehaviour
         Debug.Log($"EyeTracker: saved {name}.png/.json ({n} markers)");
     }
 
+    // Editor: recordFolder relative to the project. Build: recordings/ next to the .app (dataPath = X.app/Contents).
+    string RecordFolder() => Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), recordFolder)
+                                                  : Path.Combine(Application.dataPath, "../../recordings");
+
     void StartRecording()
     {
-        string folder = Path.Combine(Directory.GetCurrentDirectory(), recordFolder);
+        string folder = RecordFolder();
         Directory.CreateDirectory(folder);
         string path = Path.GetFullPath(Path.Combine(folder, $"eye_{DateTime.Now:yyyyMMdd_HHmmss}.csv"));
         csv = new StreamWriter(path);

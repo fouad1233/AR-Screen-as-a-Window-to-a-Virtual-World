@@ -162,3 +162,14 @@ so the Game view was ~1440x870, not 1440x900. Marker y positions were spread ove
 vertically squeezed 3.4 % -> no rigid pose fits. Fix: window height = screenWidthMm * Screen.height /
 Screen.width (ScreenMarkerOverlay.WindowHeightMm, same rule in OffAxisProjection); W = visible Game view.
 
+
+# 9- macOS fullscreen build
+
+The Editor's Game view can't cover the menu bar strip (~1440x870), so for the demo: a real player.
+Unity menu Build > macOS Fullscreen App (Assets/Editor/MacBuild.cs) -> build/Screen-as-Window.app:
+- FullScreenWindow, native resolution, Retina, arm64 (arucobridge.dylib is arm64 only), run in background.
+- Copies camera_calibration.json into the app's StreamingAssets (EyeTracker reads it there in a build).
+- Adds NSCameraUsageDescription to Info.plist (else macOS silently denies the camera) and re-signs ad hoc.
+- Esc quits; R/S recordings go to build/recordings/.
+Open the app from Finder (not from Unity) so macOS asks for camera access for the app itself.
+Headless (Editor closed): Unity -batchmode -quit -projectPath <project> -executeMethod MacBuild.Build
