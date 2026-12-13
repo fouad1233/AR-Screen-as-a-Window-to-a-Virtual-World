@@ -6,8 +6,10 @@ using UnityEngine;
 // The markers sit "on the glass": the 3D world behind keeps its correct
 // off-axis geometry and is only covered where a marker is.
 //
-// Assumes the Game view covers the whole physical screen (see
-// Window > Fullscreen Game View), so 1 Game view pixel = screenWidthMm / Screen.width mm.
+// Assumes the Game view spans the full physical screen width (see Window > Fullscreen Game View),
+// so 1 Game view pixel = screenWidthMm / Screen.width mm in both directions. Its height can be less
+// (macOS keeps the window below the menu bar strip): the window W is then the visible Game view,
+// WindowHeightMm tall, centred on the Game view.
 public class ScreenMarkerOverlay : MonoBehaviour
 {
     public float screenWidthMm = 286.5f;
@@ -29,11 +31,14 @@ public class ScreenMarkerOverlay : MonoBehaviour
 
     Texture2D[] textures;
 
+    // Physical height of the Game view; equals screenHeightMm only when it fills the screen.
+    public float WindowHeightMm => screenWidthMm * Screen.height / Screen.width;
+
     // Top-left corner of each marker in the window frame W (mm, x right, y up),
     // in the same clockwise order as Ids.
     Vector2[] MarkerTopLefts()
     {
-        float w = screenWidthMm / 2f, h = screenHeightMm / 2f, m = markerMm, q = quietMm;
+        float w = screenWidthMm / 2f, h = WindowHeightMm / 2f, m = markerMm, q = quietMm;
         float left = -w + q, right = w - q - m, midX = -m / 2f;
         float top = h - q, bottom = -h + q + m, midY = m / 2f;
         return new[]
@@ -89,16 +94,16 @@ public class ScreenMarkerOverlay : MonoBehaviour
 
     void Start()
     {
-        float aspect = (float)Screen.width / Screen.height;
-        if (Mathf.Abs(aspect - screenWidthMm / screenHeightMm) > 0.01f)
-            Debug.LogWarning($"Game view is {Screen.width}x{Screen.height}, not the screen's aspect. " +
-                             "Use Window > Fullscreen Game View, or marker positions in mm will be wrong.");
+        if (Mathf.Abs(WindowHeightMm - screenHeightMm) > 1f)
+            Debug.LogWarning($"Game view is {Screen.width}x{Screen.height}: window is {screenWidthMm} x {WindowHeightMm:F1} mm, " +
+                             $"not the full {screenWidthMm} x {screenHeightMm} mm screen. Fine if it spans the full width " +
+                             "(Window > Fullscreen Game View); W's origin is the Game view centre.");
     }
 
     // W (mm) -> GUI pixels (origin top-left, y down).
     Vector2 ToGui(Vector2 w) => new Vector2(
         (w.x / screenWidthMm + 0.5f) * Screen.width,
-        (0.5f - w.y / screenHeightMm) * Screen.height);
+        (0.5f - w.y / WindowHeightMm) * Screen.height);
 
     void OnGUI()
     {

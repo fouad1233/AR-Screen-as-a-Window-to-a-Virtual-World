@@ -5,7 +5,8 @@ public class OffAxisProjection : MonoBehaviour
 {
     //public string myName = "none";
     public float screenWidth = 286.5f;
-    public float screenHeight = 179f;
+    // Height follows the Game view's aspect (macOS can make it shorter than the 179 mm screen),
+    // the same rule as ScreenMarkerOverlay.WindowHeightMm, so markers and rendering agree.
 
     private Camera cam;
     
@@ -36,6 +37,7 @@ public class OffAxisProjection : MonoBehaviour
         float n = cam.nearClipPlane; // get the near clip plane from the this camera
         float f = cam.farClipPlane; // get the far clip plane from the this camera
 
+        float screenHeight = screenWidth * cam.pixelHeight / cam.pixelWidth;
         float n_dived_d = n / d; // calculate the ratio of near clip plane to distance from eye to screen
         float l = (-screenWidth / 2 - eyePosition.x) * n_dived_d; // left
         float r = (screenWidth / 2 - eyePosition.x) * n_dived_d; // right

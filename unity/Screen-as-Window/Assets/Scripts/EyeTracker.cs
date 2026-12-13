@@ -55,6 +55,7 @@ public class EyeTracker : MonoBehaviour
     int rejectedReprojection, rejectedGate;
     StreamWriter csv;
     bool saveSnapshot;
+    int gameViewW, gameViewH;
 
     void Start()
     {
@@ -105,6 +106,11 @@ public class EyeTracker : MonoBehaviour
         if (!record && csv != null) StopRecording();
 
         if (capture == IntPtr.Zero) return;
+        if (Screen.width != gameViewW || Screen.height != gameViewH)  // e.g. fullscreen toggled during Play
+        {
+            gameViewW = Screen.width; gameViewH = Screen.height;
+            markerCornersW = overlay.MarkerCornersW();
+        }
         ArucoBridge.ab_camera_size(capture, out int w, out int h);
         if (w == 0) { status = $"camera open, waiting for the first frame ({Time.time:F0} s)"; return; }
 
@@ -229,7 +235,7 @@ public class EyeTracker : MonoBehaviour
             markers.Add($"{{\"id\": {ids[i]}, \"corners_px\": [{Nums(System.Linq.Enumerable.Select(new ArraySegment<float>(corners, i * 8, 8), x => (double)x))}]}}");
         File.WriteAllText(name + ".json",
             $"{{\"image_size\": [{w}, {h}], \"game_view_px\": [{Screen.width}, {Screen.height}],\n" +
-            $" \"overlay_mm\": [{overlay.screenWidthMm.ToString(inv)}, {overlay.screenHeightMm.ToString(inv)}, {overlay.markerMm.ToString(inv)}, {overlay.quietMm.ToString(inv)}],\n" +
+            $" \"overlay_mm\": [{overlay.screenWidthMm.ToString(inv)}, {overlay.WindowHeightMm.ToString(inv)}, {overlay.markerMm.ToString(inv)}, {overlay.quietMm.ToString(inv)}],\n" +
             $" \"K\": [{Nums(K)}], \"dist\": [{Nums(dist)}],\n \"markers\": [\n  {string.Join(",\n  ", markers)}]}}\n");
         Debug.Log($"EyeTracker: saved {name}.png/.json ({n} markers)");
     }
