@@ -129,5 +129,5 @@ sigmaMeasurement = (3, 3, 8) mm (depth is noisier). dt = real time between measu
 filter resets after a 0.5 s tracking gap.
 Jitter readout: RMS distance of the last 60 raw / filtered positions from their mean, in mm
 (hold the phone still -> numbers for the report).
-Check: unity/Screen-as-Window/Tests~/KalmanFilterCheck.cs (synthetic: still jitter 8.9 -> 4.4 mm,
+Check: unity/tests/KalmanFilterCheck.cs (synthetic: still jitter 8.9 -> 4.4 mm,
 moving 200 mm/s max error 4.3 mm). Run command in the file header.
