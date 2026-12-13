@@ -1,5 +1,11 @@
 # 1- Camera Calibration
 
+Calibrate the camera that tracking uses, with the settings used in the demo:
+PhoneCam -> OBS Virtual Camera (OpenCV index 1), 1920x1080 landscape, focus fixed at 50 cm,
+stabilization off. Focus/zoom/lens change K, so keep them fixed afterwards.
+(The first calibration was made with Iriun, index 0: fx 670 -> PhoneCam fx 761, other distortion.)
+  python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, output='camera_calibration/camera_calibration.json').run()"
+2026-12-13: 13 views, RMS 0.38 px, fx 761.4, fy 743.9, cx 965.3, cy 491.1.
 
 
 # 2- Window Model
@@ -147,3 +153,8 @@ Status line shows reprojection px and rejection counts.
 Recording: R key (or Record in the Inspector) -> recordings/eye_<date>.csv, one row per camera frame:
 time_s, markers, raw_x/y/z, reproj_px, gate_d2, reason (ok / gate / reprojection / markers / pnp / behind),
 filt_x/y/z. First line (#) holds the filter settings. Use it to find what breaks and to tune offline.
+Real cause of the 14 px reprojection error: macOS keeps the fullscreen popup below the menu bar strip,
+so the Game view was ~1440x870, not 1440x900. Marker y positions were spread over 179 mm anyway ->
+vertically squeezed 3.4 % -> no rigid pose fits. Fix: window height = screenWidthMm * Screen.height /
+Screen.width (ScreenMarkerOverlay.WindowHeightMm, same rule in OffAxisProjection); W = visible Game view.
+
