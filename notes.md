@@ -65,3 +65,8 @@ Assets/Scripts/ScreenMarkerOverlay.cs on Eye Camera, drawn with OnGUI over the r
 IDs 10-17, 30 mm, white 4 mm quiet zone, tile touches the screen edge;
 clockwise from top-left: corners + edge middles. Corners: MarkerCornersW().
 Needs the Game view to cover the whole screen (16:10), else it logs a warning.
+
+## Fullscreen Game view (Editor only, no build needed)
+Assets/Editor/FullscreenGameView.cs: Window > Fullscreen Game View (Cmd+Shift+Alt+F)
+opens a borderless Game view covering the display, toolbar hidden. Same shortcut closes it.
+macOS: System Settings > Control Center > "Automatically hide and show the menu bar" = Always.
