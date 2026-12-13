@@ -3,6 +3,7 @@ using System.IO;
 using System;
 using System.Text.RegularExpressions;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Fish-tank mode: the (phone) camera sits at the viewer's eye and looks at the screen.
 // Each new frame: find the on-screen markers -> solvePnP -> eye position in W ->
@@ -23,6 +24,15 @@ public class EyeTracker : MonoBehaviour
     public float sigmaAcceleration = 1000f;                   // mm/s^2: smaller = smoother, more lag
     public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement (depth is noisier)
 
+    [Header("Outlier rejection")]
+    public float maxReprojectionPx = 2f;  // RMS reprojection error of the marker corners; worse poses are dropped
+    public float gate = 16f;              // Kalman innovation gate, chi-square 3 dof (16 = ~0.1% false rejections)
+    public int maxRejectedInARow = 10;    // then it's real fast motion: restart the filter there
+
+    [Header("Recording (R key toggles)")]
+    public bool record;
+    public string recordFolder = "../../recordings";  // relative to the Unity project folder
+
     // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
     IntPtr capture;
     ScreenMarkerOverlay overlay;
@@ -42,6 +52,8 @@ public class EyeTracker : MonoBehaviour
     float lastMeasurement = -1;
     // Last second of raw and filtered eye positions, for the jitter readout (hold the phone still).
     readonly Queue<Vector3> rawHistory = new Queue<Vector3>(), filteredHistory = new Queue<Vector3>();
+    int rejectedReprojection, rejectedGate;
+    StreamWriter csv;
 
     void Start()
     {
@@ -86,6 +98,10 @@ public class EyeTracker : MonoBehaviour
 
     void Update()
     {
+        if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) record = !record;
+        if (record && csv == null) StartRecording();
+        if (!record && csv != null) StopRecording();
+
         if (capture == IntPtr.Zero) return;
         ArucoBridge.ab_camera_size(capture, out int w, out int h);
         if (w == 0) { status = $"camera open, waiting for the first frame ({Time.time:F0} s)"; return; }
@@ -131,9 +147,12 @@ public class EyeTracker : MonoBehaviour
             }
         }
         int markers = obj.Count / 12;
-        if (markers < 2) { status = $"{markers} screen markers visible, camera {w}x{h} @ {fps:F0} fps"; return; }  // ponytail: 2+ markers for a stable pose
-        if (ArucoBridge.ab_solve_pnp(obj.ToArray(), img.ToArray(), obj.Count / 3, K, dist, rvec, tvec) == 0)
-        { status = "solvePnP failed"; return; }
+        float now = Time.realtimeSinceStartup;
+        if (markers < 2)  // ponytail: 2+ markers for a stable pose
+        { status = $"{markers} screen markers visible, camera {w}x{h} @ {fps:F0} fps"; Log(now, markers, "markers"); return; }
+        float[] objArr = obj.ToArray(), imgArr = img.ToArray();
+        if (ArucoBridge.ab_solve_pnp(objArr, imgArr, objArr.Length / 3, K, dist, rvec, tvec) == 0)
+        { status = "solvePnP failed"; Log(now, markers, "pnp"); return; }
 
         // solvePnP gives W -> C: X_C = R X_W + t. The camera (eye) in W is C_W = -R^T t.
         ArucoBridge.ab_rodrigues(rvec, R);
@@ -141,17 +160,67 @@ public class EyeTracker : MonoBehaviour
             (float)-(R[0] * tvec[0] + R[3] * tvec[1] + R[6] * tvec[2]),
             (float)-(R[1] * tvec[0] + R[4] * tvec[1] + R[7] * tvec[2]),
             (float)-(R[2] * tvec[0] + R[5] * tvec[1] + R[8] * tvec[2]));
-        if (eyeW.z <= 0) { status = $"eye behind screen ({eyeW.z:F0} mm), ignored"; return; }
 
-        // Kalman filter on the eye position. After a tracking gap, start again from the new measurement.
-        float now = Time.realtimeSinceStartup, dt = now - lastMeasurement;
+        // Reprojection error: project the marker corners with the found pose, compare with the detections.
+        var proj = new float[imgArr.Length];
+        ArucoBridge.ab_project_points(objArr, objArr.Length / 3, rvec, tvec, K, dist, proj);
+        double sq = 0;
+        for (int i = 0; i < proj.Length; i++) sq += (proj[i] - imgArr[i]) * (proj[i] - imgArr[i]);
+        float reproj = (float)Math.Sqrt(sq / (proj.Length / 2));
+
+        if (eyeW.z <= 0) { status = $"eye behind screen ({eyeW.z:F0} mm), ignored"; Log(now, markers, "behind", eyeW, reproj); return; }
+        if (reproj > maxReprojectionPx)
+        {
+            rejectedReprojection++;
+            status = $"pose rejected: reprojection {reproj:F2} px > {maxReprojectionPx} px";
+            Log(now, markers, "reprojection", eyeW, reproj);
+            return;
+        }
+
+        // Kalman filter on the eye position (with the innovation gate). After a tracking gap, restart.
+        float dt = now - lastMeasurement;
         if (lastMeasurement < 0 || dt > 0.5f) kalman.Reset();
         lastMeasurement = now;
-        Vector3 filtered = useKalman ? kalman.Update(eyeW, dt, sigmaAcceleration, sigmaMeasurement) : eyeW;
+        Vector3 filtered = eyeW;
+        bool used = true;
+        if (useKalman)
+        {
+            used = kalman.Update(eyeW, dt, sigmaAcceleration, sigmaMeasurement, gate, maxRejectedInARow, out filtered);
+            if (!used) rejectedGate++;
+        }
+        Log(now, markers, used ? "ok" : "gate", eyeW, reproj, filtered);
 
         transform.position = new Vector3(filtered.x, filtered.y, -filtered.z);  // W -> Unity: flip z
-        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, camera {w}x{h} @ {fps:F0} fps\n" +
-                 $"jitter (last 60 frames): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm";
+        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps\n" +
+                 $"jitter (last 60): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm | " +
+                 $"rejected: reprojection {rejectedReprojection}, gate {rejectedGate}" + (csv != null ? " | REC" : "");
+    }
+
+    // One CSV row per processed camera frame. Empty cells where there was no pose / no filter output.
+    void Log(float t, int markers, string reason, Vector3? raw = null, float reproj = float.NaN, Vector3? filtered = null)
+    {
+        if (csv == null) return;
+        string V(Vector3? v) => v.HasValue ? $"{v.Value.x:F2},{v.Value.y:F2},{v.Value.z:F2}" : ",,";
+        csv.WriteLine(FormattableString.Invariant(
+            $"{t:F4},{markers},{V(raw)},{(float.IsNaN(reproj) ? "" : reproj.ToString("F3", System.Globalization.CultureInfo.InvariantCulture))},{(reason == "ok" || reason == "gate" ? kalman.LastGateDistance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "")},{reason},{V(filtered)}"));
+    }
+
+    void StartRecording()
+    {
+        string folder = Path.Combine(Directory.GetCurrentDirectory(), recordFolder);
+        Directory.CreateDirectory(folder);
+        string path = Path.GetFullPath(Path.Combine(folder, $"eye_{DateTime.Now:yyyyMMdd_HHmmss}.csv"));
+        csv = new StreamWriter(path);
+        csv.WriteLine($"# sigmaA={sigmaAcceleration} sigmaM={sigmaMeasurement} gate={gate} maxRejected={maxRejectedInARow} maxReprojPx={maxReprojectionPx} useKalman={useKalman}");
+        csv.WriteLine("time_s,markers,raw_x,raw_y,raw_z,reproj_px,gate_d2,reason,filt_x,filt_y,filt_z");
+        Debug.Log($"EyeTracker: recording to {path}");
+    }
+
+    void StopRecording()
+    {
+        csv.Close();
+        csv = null;
+        Debug.Log("EyeTracker: recording stopped");
     }
 
     // RMS distance of the last 60 positions from their mean (meaningful while the phone is held still).
@@ -171,12 +240,14 @@ public class EyeTracker : MonoBehaviour
     {
         if (!showStatus) return;
         // Middle of the screen, away from the markers so it can't disturb detection.
-        GUI.Label(new Rect(Screen.width / 2 - 250, Screen.height / 2 - 20, 500, 40), status);
+        GUI.Label(new Rect(Screen.width / 2 - 350, Screen.height / 2 - 20, 700, 40), status);
     }
 
     void OnDisable()
     {
         if (capture != IntPtr.Zero) ArucoBridge.ab_camera_close(capture);
         capture = IntPtr.Zero;
+        if (csv != null) StopRecording();
+        record = false;
     }
 }
