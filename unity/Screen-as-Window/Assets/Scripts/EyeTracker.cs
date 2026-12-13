@@ -10,7 +10,9 @@ using UnityEngine;
 [RequireComponent(typeof(ScreenMarkerOverlay))]
 public class EyeTracker : MonoBehaviour
 {
-    public int cameraIndex = 1;            // see the device list in the Console
+    // PhoneCam sends the phone's picture into "OBS Virtual Camera". Part of the name is enough;
+    // all camera names are printed in the Console.
+    public string cameraName = "OBS Virtual Camera";
     public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";
@@ -35,10 +37,15 @@ public class EyeTracker : MonoBehaviour
         markerCornersW = overlay.MarkerCornersW();
         LoadCalibration(Path.Combine(Directory.GetCurrentDirectory(), calibrationPath));
 
-        WebCamDevice[] devices = WebCamTexture.devices;
-        for (int i = 0; i < devices.Length; i++) Debug.Log($"EyeTracker: camera {i} = {devices[i].name}");
-        if (cameraIndex >= devices.Length) { status = $"no camera {cameraIndex}"; Debug.LogError(status); return; }
-        webcam = new WebCamTexture(devices[cameraIndex].name, requestWidth, requestHeight, 30);
+        string device = null;
+        foreach (WebCamDevice d in WebCamTexture.devices)
+        {
+            Debug.Log($"EyeTracker: camera found: {d.name}");
+            if (device == null && d.name.Contains(cameraName)) device = d.name;
+        }
+        if (device == null) { status = $"no camera named \"{cameraName}\""; Debug.LogError(status); return; }
+        Debug.Log($"EyeTracker: using {device}");
+        webcam = new WebCamTexture(device, requestWidth, requestHeight, 30);
         webcam.Play();
     }
 
@@ -67,6 +74,10 @@ public class EyeTracker : MonoBehaviour
     {
         if (webcam == null || !webcam.didUpdateThisFrame || webcam.width < 100) return;
         int w = webcam.width, h = webcam.height;
+
+        // A portrait picture (phone held upright) doesn't match the landscape calibration.
+        if ((w > h) != (calWidth > calHeight))
+        { status = $"camera picture is {w}x{h}: hold the phone sideways or turn off Follow phone orientation"; return; }
 
         // K was calibrated at calWidth x calHeight; scale it once if the camera delivers another size.
         if (!kScaled)

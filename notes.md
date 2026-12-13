@@ -93,7 +93,9 @@ Assets/Scripts/ArucoBridge.cs: the [DllImport("arucobridge")] declarations.
 # 6- Eye position (fish-tank)
 
 Assets/Scripts/EyeTracker.cs on Eye Camera (needs ScreenMarkerOverlay on the same object).
-WebCamTexture (cameraIndex, default 1 = phone; device list is printed in the Console),
+WebCamTexture chosen by name: cameraName = "OBS Virtual Camera" (PhoneCam sends the phone
+picture there; Unity's list: 0 OBS Virtual Camera, 1 FaceTime HD, 2 Iriun). Names are printed in the Console.
+Phone must stay landscape (or PhoneCam "Follow phone orientation" off), like the calibration;
 1920x1080 requested (= calibration size; K is scaled if the camera gives another size).
 Calibration read from camera_calibration/camera_calibration.json (path relative to the Unity project).
 Per frame: GetPixels32 -> ab_detect_markers -> corners of IDs 10-17 paired with
