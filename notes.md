@@ -89,3 +89,14 @@ native/arucobridge/test_arucobridge.py: renders the screen markers from known ey
 runs the dylib, checks eye error < 5 mm (got 0.3-2.5 mm) and reprojection RMS < 1 px.
 SOLVEPNP_IPPE was 20 mm off when looking straight at the screen (planar ambiguity) -> SQPNP.
 Assets/Scripts/ArucoBridge.cs: the [DllImport("arucobridge")] declarations.
+
+# 6- Eye position (fish-tank)
+
+Assets/Scripts/EyeTracker.cs on Eye Camera (needs ScreenMarkerOverlay on the same object).
+WebCamTexture (cameraIndex, default 1 = phone; device list is printed in the Console),
+1920x1080 requested (= calibration size; K is scaled if the camera gives another size).
+Calibration read from camera_calibration/camera_calibration.json (path relative to the Unity project).
+Per frame: GetPixels32 -> ab_detect_markers -> corners of IDs 10-17 paired with
+MarkerCornersW() -> ab_solve_pnp -> eye_W = -R^T t -> position = (x, y, -z).
+Needs 2+ screen markers; ignores poses with the eye behind the screen.
+Status text in the middle of the screen. No filtering yet (Kalman = next step).
