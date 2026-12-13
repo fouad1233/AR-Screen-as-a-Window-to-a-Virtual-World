@@ -129,5 +129,19 @@ sigmaMeasurement = (3, 3, 8) mm (depth is noisier). dt = real time between measu
 filter resets after a 0.5 s tracking gap.
 Jitter readout: RMS distance of the last 60 raw / filtered positions from their mean, in mm
 (hold the phone still -> numbers for the report).
-Check: unity/tests/KalmanFilterCheck.cs (synthetic: still jitter 8.9 -> 4.4 mm,
-moving 200 mm/s max error 4.3 mm). Run command in the file header.
+Check: unity/tests/KalmanFilterCheck.cs (synthetic: still jitter 8.9 -> 4.4 mm, moving 200 mm/s
+lag 5.5 mm, one-frame 150 mm spikes all rejected, real 200 mm jump followed after 10 frames).
+Run command in the file header.
+
+# 8- Outlier rejection + recording
+
+Two checks before a pose moves the camera:
+1. Reprojection error: project the marker corners with the found pose (ab_project_points),
+   RMS distance to the detected corners; > maxReprojectionPx (2 px) -> pose dropped.
+2. Kalman innovation gate: d2 = sum over axes of innovation^2 / S (chi-square, 3 dof);
+   d2 > gate (16, ~0.1 % false rejections) -> measurement ignored, state only predicted.
+   After maxRejectedInARow (10) rejections it's real fast motion -> filter restarts there.
+Status line shows reprojection px and rejection counts.
+Recording: R key (or Record in the Inspector) -> recordings/eye_<date>.csv, one row per camera frame:
+time_s, markers, raw_x/y/z, reproj_px, gate_d2, reason (ok / gate / reprojection / markers / pnp / behind),
+filt_x/y/z. First line (#) holds the filter settings. Use it to find what breaks and to tune offline.
