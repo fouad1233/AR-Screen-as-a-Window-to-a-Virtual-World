@@ -158,10 +158,16 @@ public class EyeTracker : MonoBehaviour
         int n = ArucoBridge.ab_detect_markers(pixels, w, h, 0, ids, corners, ids.Length);
         if (saveSnapshot) { saveSnapshot = false; SaveSnapshot(w, h, n); }
 
+        // In composite mode the monitor shows the camera video, so smaller copies of the markers can appear
+        // in it. Keep only the largest detection of each ID (the real one).
+        var best = new Dictionary<int, int>();
+        for (int i = 0; i < n; i++)
+            if (!best.TryGetValue(ids[i], out int j) || MarkerArea(i) > MarkerArea(j)) best[ids[i]] = i;
+
         // Pair each detected corner (pixels) with its known position on the screen (mm, W).
         var obj = new List<float>();
         var img = new List<float>();
-        for (int i = 0; i < n; i++)
+        foreach (int i in best.Values)
         {
             if (!markerCornersW.TryGetValue(ids[i], out Vector3[] cw)) continue;
             for (int c = 0; c < 4; c++)
@@ -279,6 +285,18 @@ public class EyeTracker : MonoBehaviour
         csv.Close();
         csv = null;
         Debug.Log("EyeTracker: recording stopped");
+    }
+
+    // Area of detected marker i in px^2 (shoelace formula over its 4 corners).
+    float MarkerArea(int i)
+    {
+        float a = 0;
+        for (int c = 0; c < 4; c++)
+        {
+            int k = i * 8 + c * 2, l = i * 8 + (c + 1) % 4 * 2;
+            a += corners[k] * corners[l + 1] - corners[l] * corners[k + 1];
+        }
+        return Mathf.Abs(a) / 2;
     }
 
     // RMS distance of the last 60 positions from their mean (meaningful while the phone is held still).

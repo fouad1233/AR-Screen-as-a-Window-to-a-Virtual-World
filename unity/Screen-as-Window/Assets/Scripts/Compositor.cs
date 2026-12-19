@@ -18,6 +18,7 @@ public class Compositor : MonoBehaviour
     RenderTexture window;
     Texture2D cameraFrame;
     Material material;
+    Camera screenCamera;  // composite mode: clears the screen black (Eye Camera draws into `window`)
     long uploadedFrame = -1;
     readonly double[] H = new double[9];
     static readonly float[] WindowUv = { 0, 1, 1, 1, 1, 0, 0, 0 };  // TL, TR, BR, BL
@@ -27,12 +28,18 @@ public class Compositor : MonoBehaviour
         tracker = GetComponent<EyeTracker>();
         cam = GetComponent<Camera>();
         material = new Material(Shader.Find("Hidden/Composite"));
+        screenCamera = new GameObject("Composite Screen Camera").AddComponent<Camera>();
+        screenCamera.cullingMask = 0;
+        screenCamera.clearFlags = CameraClearFlags.SolidColor;
+        screenCamera.backgroundColor = Color.black;
+        screenCamera.enabled = false;
     }
 
     // LateUpdate: after EyeTracker.Update, so frame and corners belong together.
     void LateUpdate()
     {
         if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) composite = !composite;
+        screenCamera.enabled = composite;
         if (!composite) { cam.targetTexture = null; return; }
 
         // Window render at the Game view's size, so OffAxisProjection keeps the same aspect.
