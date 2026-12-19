@@ -188,3 +188,14 @@ Composite mode, every frame:
 5. Output = camera video letterboxed on the monitor; on-screen markers stay drawn on top (GUI.depth),
    so tracking still works and the camera sees the markers, which the warp then covers.
 Limitation: homography maps straight edges; lens distortion bends the real bezel slightly near the image edges.
+
+# 11- Snapshot diagnosis: calibration aspect ratio
+
+3 snapshots from the fullscreen app (2026-12-19), PnP redone in Python on the detected corners:
+| intrinsics                         | marker reprojection RMS |
+| calibration K + dist (fx 761, fy 744, k3 0.13) | 7.9 - 9.5 px |
+| same K, no distortion              | 4.8 - 5.1 px |
+| fx = fy, no distortion             | 1.3 px |
+-> the free fx/fy ratio (2.3 % apart) squashed the model vertically: the composite quad came out
+short at top/bottom. The 13-view calibration overfit. calibrate_charuco.py now uses
+CALIB_FIX_ASPECT_RATIO | CALIB_FIX_K3. Recalibrate (same PhoneCam settings) with more views and tilts.

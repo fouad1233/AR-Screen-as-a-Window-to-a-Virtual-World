@@ -16,6 +16,12 @@ import numpy as np
 PREVIEW_WIDTH = 960
 
 
+# Square pixels (fx = fy, ratio taken from the np.eye(3) guess) and no k3: with only a few
+# board views the free 5-term model overfits. Free fx/fy came out 761 vs 744 and k3 = 0.13,
+# which made the marker poses 8 px off; fx = fy with no distortion fits them at 1.3 px.
+CALIBRATION_FLAGS = cv2.CALIB_FIX_ASPECT_RATIO | cv2.CALIB_FIX_K3
+
+
 class CharucoCalibrator:
     """Capture board views, calibrate a camera, and save its parameters."""
 
@@ -215,7 +221,8 @@ class CharucoCalibrator:
                         if len(image_views) >= 3:
                             try:
                                 live_rms = cv2.calibrateCamera(
-                                    object_views, image_views, image_size, None, None
+                                    object_views, image_views, image_size, np.eye(3), None,
+                                    flags=CALIBRATION_FLAGS,
                                 )[0]
                             except cv2.error:
                                 live_rms = None
@@ -284,7 +291,8 @@ class CharucoCalibrator:
         try:
             # distortion is a 1D array of 5 coefficients: [k1, k2, p1, p2, k3]
             rms, camera_matrix, distortion, _, _ = cv2.calibrateCamera(
-                object_views, image_views, image_size, None, None
+                object_views, image_views, image_size, np.eye(3), None,
+                flags=CALIBRATION_FLAGS,
             )
         except cv2.error as exc:
             raise RuntimeError(f"OpenCV calibration failed: {exc}") from exc
