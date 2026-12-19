@@ -173,3 +173,18 @@ Unity menu Build > macOS Fullscreen App (Assets/Editor/MacBuild.cs) -> build/Scr
 - Esc quits; R/S recordings go to build/recordings/.
 Open the app from Finder (not from Unity) so macOS asks for camera access for the app itself.
 Headless (Editor closed): Unity -batchmode -quit -projectPath <project> -executeMethod MacBuild.Build
+
+# 10- Compositing (stage 6)
+
+C key toggles fish-tank <-> composite (Assets/Scripts/Compositor.cs, Assets/Resources/Composite.shader).
+Composite mode, every frame:
+1. Eye Camera renders into a RenderTexture (Game view size -> same aspect for OffAxisProjection)
+   = the window image, from the Kalman-filtered eye.
+2. EyeTracker projects the 4 screen corners (+-W/2, +-H/2, 0) into the camera frame with this
+   frame's RAW pose (ab_project_points, with distortion), so the warp has no filter lag.
+3. Homography camera px -> window UV from the 4 corners (ab_find_homography = cv::findHomography).
+4. Shader, per output pixel: p = H [x, y, 1]; inside 0..1 -> window image, else camera frame;
+   soft edge (featherUv). Pose lost > 0.3 s -> camera frame only.
+5. Output = camera video letterboxed on the monitor; on-screen markers stay drawn on top (GUI.depth),
+   so tracking still works and the camera sees the markers, which the warp then covers.
+Limitation: homography maps straight edges; lens distortion bends the real bezel slightly near the image edges.

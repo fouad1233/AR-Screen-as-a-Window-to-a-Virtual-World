@@ -57,6 +57,15 @@ public class EyeTracker : MonoBehaviour
     int rejectedReprojection, rejectedGate;
     StreamWriter csv;
     bool saveSnapshot;
+
+    // For Compositor: the latest camera frame (RGBA, top row first) and where the 4 screen corners
+    // (TL, TR, BR, BL) are in it, from this frame's raw pose (no filter lag, so the warp sticks to the bezel).
+    public byte[] Frame => pixels;
+    public int FrameWidth { get; private set; }
+    public int FrameHeight { get; private set; }
+    public long FrameId { get; private set; }
+    public readonly float[] ScreenCornersPx = new float[8];
+    public float ScreenCornersTime { get; private set; } = -1;
     int gameViewW, gameViewH;
 
     void Start()
@@ -145,6 +154,7 @@ public class EyeTracker : MonoBehaviour
 
         if (pixels == null || pixels.Length != w * h * 4) pixels = new byte[w * h * 4];
         if (ArucoBridge.ab_camera_read(capture, pixels, pixels.Length) == 0) return;  // no new frame yet
+        FrameWidth = w; FrameHeight = h; FrameId++;
         int n = ArucoBridge.ab_detect_markers(pixels, w, h, 0, ids, corners, ids.Length);
         if (saveSnapshot) { saveSnapshot = false; SaveSnapshot(w, h, n); }
 
@@ -190,6 +200,10 @@ public class EyeTracker : MonoBehaviour
             Log(now, markers, "reprojection", eyeW, reproj);
             return;
         }
+
+        float hw = overlay.screenWidthMm / 2, hh = overlay.WindowHeightMm / 2;
+        ArucoBridge.ab_project_points(new[] { -hw, hh, 0, hw, hh, 0, hw, -hh, 0, -hw, -hh, 0f }, 4, rvec, tvec, K, dist, ScreenCornersPx);
+        ScreenCornersTime = Time.time;
 
         // Kalman filter on the eye position (with the innovation gate). After a tracking gap, restart.
         float dt = now - lastMeasurement;
