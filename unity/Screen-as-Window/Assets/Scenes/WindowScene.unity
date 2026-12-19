@@ -353,6 +353,9 @@ GameObject:
   - component: {fileID: 330585548}
   - component: {fileID: 330585549}
   - component: {fileID: 330585550}
+  - component: {fileID: 330585551}
+  - component: {fileID: 330585553}
+  - component: {fileID: 330585552}
   m_Layer: 0
   m_Name: Eye Camera
   m_TagString: MainCamera
@@ -533,6 +536,50 @@ MonoBehaviour:
   maxRejectedInARow: 10
   record: 0
   recordFolder: ../../recordings
+--- !u!114 &330585551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb62d353bb6da43faa2cbc948addd348, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Compositor
+  composite: 0
+  featherUv: 0.004
+  holdSeconds: 0.3
+--- !u!114 &330585552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f78678d909294a5d887a0ed74e385c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LatencyTest
+  flashes: 10
+  brightnessJump: 20
+--- !u!114 &330585553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4166a655c5ced45a7bef672c5852aded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FishTankWorld
+  screenWidthMm: 286.5
+  depthMm: 900
+  water: {r: 0.02, g: 0.12, b: 0.22, a: 1}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
