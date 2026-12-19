@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takip defteri</title>
+<meta name="claude:search" content="Kareli defter sayfası gibi görünen, el yazısıyla yazılmış çalışma notları: fish-tank VR projesinde göz takibinin iyileştirilmesi. Paralaks yönü kontrolü, sabit hızlı Kalman filtresi, jitter ölçümü, reprojection hatası, innovation gate, macOS Game view yükseklik hatasının teşhisi ve kamera yeniden kalibrasyonu. Formüller, çizimler ve kırmızı kalemle uyarılar içeren ders defteri.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    color-scheme: light dark;
+    --desk: light-dark(#e7e2d6, #26231e);
+    --ink: #1c2f7d;
+    --red: #c4271b;
+    --pencil: #5f5f5f;
+    --green: #1f7a3a;
+    --grid: #cfe0f3;
+    --margin: #f0a3a3;
+    --hand: 'Kalam', 'Noteworthy', 'Chalkboard SE', cursive;
+    --title: 'Caveat', 'Bradley Hand', cursive;
+    --math: 'Patrick Hand', 'Chalkboard SE', cursive;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--desk);
+    font: 300 16px/1.6 var(--hand);
+    color: var(--ink);
+    overflow-x: clip;
+    padding: 24px 16px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    color-scheme: light;
+    width: 100%; max-width: 210mm; min-height: 297mm;
+    margin: 0 auto 24px;
+    padding: 14mm 12mm 16mm 22mm;
+    position: relative; overflow: hidden;
+    background-color: #fffef9;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 5mm 5mm;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  }
+  .page::before { content: ""; position: absolute; top: 0; bottom: 0; left: 17mm; border-left: 1.5px solid var(--margin); }
+  @media (max-width: 600px) {
+    body { padding: 12px 0; }
+    .page { min-height: 0; padding: 22px 16px 36px 34px; }
+    .page::before { left: 24px; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { width: 210mm; height: 297mm; min-height: 0; margin: 0; box-shadow: none; page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+  }
+  .pno { position: absolute; bottom: 7mm; right: 12mm; color: var(--pencil); font-size: 14px; }
+  h1 { font: 700 clamp(32px, 6vw, 44px)/1.05 var(--title); margin: 0 0 4px; color: #111; }
+  h2 { font: 700 30px/1.1 var(--title); margin: 16px 0 4px; color: var(--red); }
+  h3 { font: 700 24px/1.15 var(--title); margin: 12px 0 2px; color: #111; }
+  p { margin: 4px 0; }
+  b { font-weight: 700; }
+  ul, ol { margin: 2px 0 4px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .sub { color: var(--pencil); font-size: 15px; }
+  .m { font-family: var(--math); font-size: 18px; white-space: nowrap; }
+  .eq { font-family: var(--math); font-size: 20px; margin: 6px 0 6px 14px; overflow-x: auto; }
+  .eq.big { font-size: 23px; }
+  .r { color: var(--red); }
+  .g { color: var(--green); }
+  .p { color: var(--pencil); }
+  .hl { background: linear-gradient(transparent 35%, #fff27a 35%, #fff27a 88%, transparent 88%); padding: 0 2px; }
+  .box { border: 2px solid var(--red); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; padding: 8px 14px; margin: 10px 0; }
+  .box.blue { border-color: var(--ink); }
+  .box.green { border-color: var(--green); }
+  .box.pencil { border: 1.6px dashed var(--pencil); color: #333; }
+  .tag { font: 700 22px var(--title); color: var(--red); }
+  .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; line-height: 1.2; }
+  .fr > span:first-child { border-bottom: 1.6px solid currentColor; padding: 0 3px; }
+  .fr > span:last-child { padding: 0 3px; }
+  .steps { margin: 2px 0 2px 14px; }
+  .steps div { font-family: var(--math); font-size: 19px; margin: 2px 0; }
+  .steps .c { font: 300 15px var(--hand); color: var(--pencil); margin-left: 6px; }
+  table.mx { border-collapse: separate; border-spacing: 14px 3px; font-family: var(--math); font-size: 19px;
+             border-left: 2.2px solid var(--ink); border-right: 2.2px solid var(--ink); border-radius: 10px; display: inline-table; vertical-align: middle; }
+  table.mx td { text-align: center; white-space: nowrap; }
+  table.t { border-collapse: collapse; font-size: 16px; margin: 6px 0; }
+  table.t td, table.t th { border-bottom: 1.4px solid var(--grid); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+  table.t th { font: 700 20px var(--title); color: #111; }
+  .two { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .two > div { flex: 1 1 280px; }
+  .scroll { overflow-x: auto; }
+  svg { max-width: 100%; height: auto; }
+  svg text { font-family: var(--hand); }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: 16px; }
+  .chain span.n { border: 1.8px solid var(--ink); border-radius: 14px 4px 14px 4px; padding: 2px 9px; background: #fffef9; }
+  .chain span.n.r { border-color: var(--red); }
+  .chain span.n.off { border-style: dashed; color: var(--pencil); border-color: var(--pencil); }
+  .chain span.a { color: var(--pencil); }
+</style>
+</head>
+<body>
+
+<!-- ======================= SAYFA 1 ======================= -->
+<div class="page">
+  <h1>Göz Takibi Defteri — Sallanmayı Yenmek</h1>
+  <p class="sub">13 Aralık 2026 · Kalman, reprojection, gate, Game view hatası ve yeniden kalibrasyon. Ne yaptık, neden yaptık, ne öğrendik.</p>
+
+  <div class="box blue">
+    <b>Kısaca sonuç:</b> Sallanmanın asıl sebebi filtre değildi. <span class="hl">macOS, Game view'i 900 yerine ~870 pt yapmıştı</span>,
+    marker'lar dikeyde %3.4 sıkışık çiziliyordu → hiçbir poz tam oturmuyordu (reprojection <span class="r">14 px</span>).
+    Pencere boyunu Game view'den hesaplayınca hata <span class="g">~3–4 px</span>'e indi. Kamera da PhoneCam ile yeniden kalibre edildi.
+    Kalman açık, gate şimdilik <b>kapalı</b>.
+  </div>
+
+  <h3>Şu anki zincir (her kamera karesinde)</h3>
+  <div class="chain">
+    <span class="n">kamera karesi</span><span class="a">→</span>
+    <span class="n">ArUco tespit (ID 10–17)</span><span class="a">→</span>
+    <span class="n">solvePnP (SQPNP)</span><span class="a">→</span>
+    <span class="n">göz = −Rᵀt</span><span class="a">→</span>
+    <span class="n r">reprojection &gt; sınır? at</span><span class="a">→</span>
+    <span class="n">Kalman</span><span class="a">→</span>
+    <span class="n off">gate (kapalı)</span><span class="a">→</span>
+    <span class="n">Eye Camera konumu</span>
+  </div>
+
+  <h2>1) Mavi top neden benimle sağa gidiyor?</h2>
+  <p>Göz sağa <span class="m">Δe</span> kaysın. Göz ekrandan <span class="m">d</span> önde, top ekranın <span class="m">D</span> arkasında.
+  Gözden topa giden ışın ekranı nerede keser?</p>
+
+  <svg width="600" height="280" viewBox="0 0 600 280">
+    <line x1="60" y1="150" x2="540" y2="150" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+    <text x="470" y="140" font-size="15" fill="#111">ekran (z = 0)</text>
+    <circle cx="300" cy="40" r="16" fill="#1530d0"/>
+    <text x="324" y="44" font-size="15" fill="#1530d0">mavi top (D arkada)</text>
+    <circle cx="300" cy="250" r="6" fill="#6b6b6b"/>
+    <text x="208" y="268" font-size="14" fill="#6b6b6b">göz (önce)</text>
+    <circle cx="410" cy="250" r="7" fill="#c4271b"/>
+    <text x="420" y="268" font-size="14" fill="#c4271b">göz (sağa Δe)</text>
+    <line x1="300" y1="250" x2="300" y2="40" stroke="#6b6b6b" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <line x1="410" y1="250" x2="300" y2="40" stroke="#c4271b" stroke-width="2"/>
+    <circle cx="352.4" cy="150" r="5" fill="#c4271b"/>
+    <line x1="300" y1="165" x2="352" y2="165" stroke="#c4271b" stroke-width="1.6"/>
+    <text x="304" y="184" font-size="14" fill="#c4271b">kayma</text>
+    <line x1="560" y1="40" x2="560" y2="150" stroke="#1c2f7d" stroke-width="1.3"/><text x="566" y="100" font-size="15" fill="#1c2f7d">D</text>
+    <line x1="560" y1="150" x2="560" y2="250" stroke="#1c2f7d" stroke-width="1.3"/><text x="566" y="205" font-size="15" fill="#1c2f7d">d</text>
+  </svg>
+
+  <div class="eq big">ekranda kayma = Δe · <span class="fr"><span>D</span><span>d + D</span></span> &nbsp;<span class="p" style="font-size:16px">(benzer üçgenler)</span></div>
+  <ul>
+    <li><b>D büyük</b> (uzak top) → kayma ≈ Δe → seninle <b>aynı yöne</b>, neredeyse aynı kadar. Arabadan Ay'a bakmak gibi.</li>
+    <li><b>D = 0</b> (ekran düzlemi) → kayma 0 → yerinde durur.</li>
+    <li><b>D &lt; 0</b> (ekranın önü) → ters yöne kayar.</li>
+  </ul>
+  <p class="tag">✓ Doğru davranış. İşaret ters olsaydı uzak top senden kaçardı.</p>
+  <div class="pno">1</div>
+</div>
+
+<!-- ======================= SAYFA 2 ======================= -->
+<div class="page">
+  <h2>2) Kalman filtresi (sabit hız modeli)</h2>
+  <p>Her eksen (x, y, z) için ayrı, küçük bir filtre. Durum = <b>konum</b> ve <b>hız</b>. Ölçtüğümüz tek şey konum (PnP'den).</p>
+
+  <div class="eq">durum &nbsp; <table class="mx"><tr><td>p</td></tr><tr><td>v</td></tr></table> &nbsp;&nbsp;
+    F = <table class="mx"><tr><td>1</td><td>Δt</td></tr><tr><td>0</td><td>1</td></tr></table> &nbsp;&nbsp;
+    H = [ 1 &nbsp; 0 ]</div>
+
+  <h3>Tahmin (predict)</h3>
+  <div class="steps">
+    <div>p ← p + v·Δt <span class="c">hızla ileri sar</span></div>
+    <div>P ← F P Fᵀ + Q <span class="c">belirsizlik büyür</span></div>
+    <div>Q = σ<sub>a</sub>² · <table class="mx" style="font-size:16px"><tr><td>Δt⁴/4</td><td>Δt³/2</td></tr><tr><td>Δt³/2</td><td>Δt²</td></tr></table> <span class="c">rastgele ivme</span></div>
+  </div>
+  <h3>Düzeltme (update)</h3>
+  <div class="steps">
+    <div>ν = z − p <span class="c">innovation: ölçüm − tahmin</span></div>
+    <div>S = P₀₀ + σ<sub>m</sub>² <span class="c">ν'nün beklenen varyansı</span></div>
+    <div>K = [P₀₀, P₀₁] / S <span class="c">ölçüme ne kadar güvenelim</span></div>
+    <div>p ← p + K₀ν, &nbsp; v ← v + K₁ν, &nbsp; P ← (I − K H) P</div>
+  </div>
+
+  <div class="box">
+    <b>İki düğme:</b><br>
+    <span class="m">σ<sub>a</sub></span> = <b>Sigma Acceleration</b> (şu an 1000 mm/s²) → <span class="hl">küçült = daha yumuşak ama gecikmeli</span><br>
+    <span class="m">σ<sub>m</sub></span> = <b>Sigma Measurement</b> (şu an 3, 3, 8 mm) → büyüt = ölçüme daha az güven = daha yumuşak<br>
+    <span class="p">z (derinlik) daha gürültülü, o yüzden σ<sub>m,z</sub> büyük.</span>
+  </div>
+  <ul>
+    <li>Δt = gerçek zaman (kameradan kareler düzensiz gelebilir).</li>
+    <li>0.5 s'den uzun takip kopukluğu → filtre sıfırlanır (eski konuma sürünmesin).</li>
+  </ul>
+
+  <h3>Sentetik test (unity/tests/KalmanFilterCheck.cs)</h3>
+  <table class="t">
+    <tr><th>durum</th><th>sonuç</th></tr>
+    <tr><td>sabit göz, gürültü 3/3/8 mm</td><td>jitter <b>8.9 → 4.4 mm</b> (yarıya)</td></tr>
+    <tr><td>200 mm/s sağa hareket</td><td>en fazla <b>5.5 mm</b> geride</td></tr>
+    <tr><td>tek karelik 150 mm sıçramalar (gate açık)</td><td>hepsi atıldı</td></tr>
+    <tr><td>gerçek 200 mm zıplama (gate açık)</td><td>10 karede yetişti</td></tr>
+  </table>
+
+  <h3>Jitter göstergesi (rapor için)</h3>
+  <div class="eq">jitter = <span class="fr"><span>√( Σ ‖pᵢ − p̄‖² )</span><span>√N</span></span> &nbsp; <span class="p" style="font-size:16px">son N = 60 konum, mm</span></div>
+  <p><span class="r">Sadece telefon sabitken anlamlı!</span> Hareket ederken hareketi de "titreme" sayar.</p>
+  <div class="pno">2</div>
+</div>
+
+<!-- ======================= SAYFA 3 ======================= -->
+<div class="page">
+  <h2>3) Kötü pozları atmak</h2>
+
+  <h3>a) Reprojection hatası ✓ (işe yaradı)</h3>
+  <p>Bulduğumuz pozla marker köşelerini görüntüye geri izdüşür, tespit edilen köşelerle karşılaştır:</p>
+  <div class="eq">e = <span class="fr"><span>√( Σ ‖ xᵢ − π(K, dist, R, t, Xᵢ) ‖² )</span><span>√N</span></span> &nbsp;<span class="p" style="font-size:16px">px</span></div>
+  <ul>
+    <li><span class="m">xᵢ</span> = tespit edilen köşe (piksel), <span class="m">Xᵢ</span> = köşenin ekrandaki yeri (mm, W)</li>
+    <li>Sınırı geçerse poz atılır. Önce 2 px idi → <b>4 px</b> yapıldı <span class="p">(sahnede şu an 8)</span>.</li>
+    <li>Ödevin istediği <b>"reprojection error of screen corners"</b> tam olarak bu, ekranda da yazıyor.</li>
+  </ul>
+  <p class="tag">Bu kontrol açılınca her şey reddedildi (14 px) → asıl hatayı buldurdu.</p>
+
+  <h3>b) Innovation gate ✗ (şimdilik kapalı)</h3>
+  <p>Kalman "göz şurada olmalı" der. Ölçüm tahminden çok uzaksa çöp say:</p>
+  <div class="eq">d² = Σ<sub>x,y,z</sub> <span class="fr"><span>ν²</span><span>S</span></span> &nbsp; &gt; 16 → at &nbsp;<span class="p" style="font-size:16px">(χ², 3 serbestlik, ~%0.1 yanlış alarm)</span></div>
+  <p>Üst üste 10 atma → "gerçekten hızlı hareket" → filtre oradan yeniden başlar.</p>
+
+  <div class="box">
+    <b>Neden bozdu?</b> "Çok uzak" ölçüsü <span class="m">S = P₀₀ + σ<sub>m</sub>²</span>'ye bağlı. σ<sub>m</sub>'yi <u>tahminle</u> (3, 3, 8) koydum.
+    Gerçek gürültü daha büyük → <span class="r">iyi ölçümleri de attı</span> (ekranda gate 38) → atılan karede görüntü donuyor,
+    10 atmadan sonra filtre sıfırlanıp <span class="r">zıplıyor</span>. Filtrelenmiş jitter = ham jitter oldu.<br>
+    <b>Ders:</b> gate, gürültü <u>ölçüldükten sonra</u> açılır. Şimdi <span class="m">Gate = 0</span> (kapalı).
+  </div>
+
+  <h3>Kayıt araçları</h3>
+  <table class="t">
+    <tr><th>tuş</th><th>ne yapar</th></tr>
+    <tr><td><b>R</b></td><td>kaydı başlat/durdur → <span class="m">recordings/eye_&lt;tarih&gt;.csv</span>, her kare bir satır: zaman, marker sayısı, ham göz, reproj px, gate d², sonuç (ok / gate / reprojection / markers…), filtreli göz. İlk satırda ayarlar.</td></tr>
+    <tr><td><b>S</b></td><td>tek kamera karesi + tespit edilen köşeler + K → <span class="m">recordings/snapshot_*.png/.json</span> (teşhis için)</td></tr>
+  </table>
+
+  <h3>Unity tuzağı <span class="r">(iki kez yaşadık)</span></h3>
+  <div class="box pencil">
+    Koddaki <span class="m">public float gate = 0f;</span> varsayılanı, <b>sahnede zaten kayıtlı</b> bir bileşeni değiştirmez.
+    Sahne dosyası kendi değerini (16) tutar ve o kazanır. → Değeri <b>Inspector'dan</b> değiştir, <b>Cmd+S</b> ile kaydet.
+  </div>
+  <div class="pno">3</div>
+</div>
+
+<!-- ======================= SAYFA 4 ======================= -->
+<div class="page">
+  <h2>4) Asıl suçlu: kısa Game view</h2>
+  <p>Belirti: 8 marker görünürken reprojection <span class="r">~14 px</span> (iyi olsa &lt; 1 px), kenarlarda bozulma, sallanma.</p>
+
+  <svg width="600" height="300" viewBox="0 0 600 300">
+    <rect x="40" y="20" width="250" height="156" fill="none" stroke="#111" stroke-width="3"/>
+    <text x="48" y="194" font-size="15" fill="#111">fiziksel ekran 1440 × 900 pt</text>
+    <rect x="40" y="20" width="250" height="6" fill="#555"/>
+    <text x="48" y="15" font-size="13" fill="#555">macOS şeridi ~30 pt</text>
+    <rect x="44" y="28" width="242" height="146" fill="none" stroke="#c4271b" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="80" y="110" font-size="15" fill="#c4271b">Game view ~1440 × 870</text>
+    <g fill="#111"><rect x="50" y="34" width="20" height="20"/><rect x="155" y="34" width="20" height="20"/><rect x="260" y="34" width="20" height="20"/>
+    <rect x="50" y="91" width="20" height="20"/><rect x="260" y="91" width="20" height="20"/>
+    <rect x="50" y="148" width="20" height="20"/><rect x="155" y="148" width="20" height="20"/><rect x="260" y="148" width="20" height="20"/></g>
+    <text x="330" y="40" font-size="16" fill="#1c2f7d">Kod şunu varsayıyordu:</text>
+    <text x="330" y="64" font-size="16" fill="#1c2f7d">Game view yüksekliği = 179 mm</text>
+    <text x="330" y="96" font-size="16" fill="#c4271b">Gerçek: 870 pt × (286.5 / 1440)</text>
+    <text x="330" y="120" font-size="16" fill="#c4271b">= 173.1 mm</text>
+    <text x="330" y="156" font-size="16" fill="#111">Dikey marker aralığı:</text>
+    <text x="330" y="180" font-size="16" fill="#111">model 70.5 mm, ölçülen 68.2 mm</text>
+    <text x="330" y="204" font-size="16" fill="#c4271b">→ dikeyde %3.4 sıkışma</text>
+    <path d="M 165 220 q 40 30 120 40" fill="none" stroke="#6b6b6b" stroke-width="1.4"/>
+    <text x="60" y="240" font-size="15" fill="#6b6b6b">Yatay doğru, dikey kısa:</text>
+    <text x="60" y="262" font-size="15" fill="#6b6b6b">düzlem "ezilmiş" — hiçbir katı poz bunu açıklayamaz</text>
+  </svg>
+
+  <div class="box blue">
+    <b>Marker'lar hep birlikte kaysa sorun olmazdı, sıkışınca neden oluyor?</b><br>
+    Hepsi birlikte kayarsa (kaydırma) PnP bunu sadece biraz farklı bir göz konumu olarak açıklar → hata ≈ 0.<br>
+    Ama x ve y farklı ölçeklenirse, katı bir düzlemin hiçbir pozu bu görüntüyü üretmez → <span class="r">reprojection hatası büyür</span>,
+    PnP her karede farklı bir "en az kötü" poza atlar → sallanma.
+  </div>
+
+  <h3>Düzeltme</h3>
+  <div class="eq big">pencere yüksekliği = 286.5 · <span class="fr"><span>Screen.height</span><span>Screen.width</span></span> mm</div>
+  <ul>
+    <li><span class="m">ScreenMarkerOverlay.WindowHeightMm</span> → marker'lar bununla çiziliyor ve W köşeleri bununla hesaplanıyor.</li>
+    <li><span class="m">OffAxisProjection</span> aynı kuralı kullanıyor (<span class="m">cam.pixelHeight / cam.pixelWidth</span>) → çizim ve takip <b>aynı pencereye</b> bakıyor.</li>
+    <li>W'nin orijini = Game view'in merkezi (fiziksel ekranın merkezinden ~3 mm aşağıda — önemsiz, çünkü her şey marker'lara göre).</li>
+    <li>Play sırasında boyut değişirse marker köşeleri yeniden hesaplanıyor.</li>
+  </ul>
+  <p class="tag">Sonuç: 14 px → ~3–4 px. ✓</p>
+  <p class="p">Kalan birkaç px büyük ihtimalle Editor'ün kendisinden. Gerçek tam ekran için ileride macOS uygulaması derlenebilir.</p>
+  <div class="pno">4</div>
+</div>
+
+<!-- ======================= SAYFA 5 ======================= -->
+<div class="page">
+  <h2>5) Kamera yeniden kalibrasyonu</h2>
+  <p>İlk kalibrasyon <b>Iriun</b> ile yapılmıştı (OpenCV index 0). Takip ise <b>PhoneCam → OBS Virtual Camera</b> (index 1) ile çalışıyor.
+  Farklı uygulama = farklı kırpma / lens / bozulma → K yanlış.</p>
+
+  <div class="two">
+    <div>
+      <h3>Eski (Iriun)</h3>
+      <div class="steps">
+        <div>fx = 670.8, fy = 673.2</div>
+        <div>cx = 962.1, cy = 571.5</div>
+        <div>RMS 0.49 px</div>
+      </div>
+    </div>
+    <div>
+      <h3>Yeni (PhoneCam)</h3>
+      <div class="steps">
+        <div>fx = <span class="r">761.4</span>, fy = <span class="r">743.9</span></div>
+        <div>cx = 965.3, cy = <span class="r">491.1</span></div>
+        <div>dist = [0.100, −0.287, −0.005, 0.004, 0.129]</div>
+        <div>RMS <span class="g">0.38 px</span>, 13 görüntü</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <b>Kurallar — demo'da da aynen:</b>
+    <ul>
+      <li>Odak <b>sabit 50 cm</b> (odak değişince fx kayar)</li>
+      <li>Zoom 1x, aynı lens, 1920×1080, <b>yatay</b></li>
+      <li>Görüntü sabitleme (stabilization) <b>kapalı</b> — her kareyi büker</li>
+      <li>Unity kamerayı tutarken kalibrasyon programı açılmaz → önce Play'i durdur</li>
+    </ul>
+  </div>
+  <div class="eq" style="font-size:15px">python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, output='camera_calibration/camera_calibration.json').run()"</div>
+  <p class="p">Not: Benim ilk tahminim "fx 2 kat yanlış" idi; çıkmadı (sadece %13). Asıl suç Game view'deydi. Kalibrasyon yine de gerekliydi.</p>
+
+  <h2>6) Ne öğrendik</h2>
+  <ol>
+    <li><b>Önce ölç, sonra filtrele.</b> Filtre kötü ölçümü düzeltmez, sadece saklar.</li>
+    <li>Reprojection hatası en iyi teşhis aracı: model ↔ gerçek uyuşmazlığını sayıyla gösterir.</li>
+    <li>Gate gibi istatistiksel kontroller doğru gürültü değeri ister; tahminle açılmaz.</li>
+    <li>Unity'de Inspector'daki kayıtlı değer koddaki varsayılanı ezer.</li>
+    <li>Kalibrasyon, tam olarak kullanılan kamera + ayarlarla yapılır.</li>
+  </ol>
+
+  <h2>7) Sıradaki adımlar</h2>
+  <ul>
+    <li><b>Sabit kayıt:</b> telefonu sabitle, R → 10 s → R. Her eksenin gerçek gürültüsünü ölç → σ<sub>m</sub>'yi ona göre ayarla → raporda ham/filtreli jitter tablosu.</li>
+    <li>Sonra gate'i doğru σ<sub>m</sub> ile tekrar dene (istersen).</li>
+    <li>Daha yumuşak isteniyorsa: <span class="m">σ<sub>a</sub> = 300</span>, <span class="m">σ<sub>m</sub> = (5, 5, 15)</span> dene.</li>
+    <li>İleride: gerçek tam ekran için macOS uygulaması (kalibrasyon → StreamingAssets, kamera izni açıklaması).</li>
+    <li>Projede kalan: kağıt çerçeve + homografi ile compositing, kalibrasyon sahnesi, rapor, video.</li>
+  </ul>
+
+  <h3>Commit'ler</h3>
+  <div class="steps" style="font-size:15px">
+    <div>918db7d · 9f89ea9 <span class="c">Kalman + jitter göstergesi + test</span></div>
+    <div>d15af76 <span class="c">reprojection reddi, gate, CSV kaydı</span></div>
+    <div>5694af2 <span class="c">S ile anlık görüntü, reprojection kapatılabilir</span></div>
+    <div>6bebe09 <span class="c">pencere yüksekliği Game view'den + yeni kalibrasyon</span></div>
+    <div>07b2c65 · 05e88e8 <span class="c">sınır 4 px, gate varsayılan kapalı</span></div>
+  </div>
+  <div class="pno">5</div>
+</div>
+
+</body>
+</html>
