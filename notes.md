@@ -208,3 +208,13 @@ H key hides the status text (for the video).
 Latency (L key, Assets/Scripts/LatencyTest.cs): screen flashes white 10x; time from the flash to the
 first camera frame whose mean grey level rises by 20 = display + exposure + PhoneCam/USB + frame read.
 Mean/median/min/max on screen, Console and recordings/latency.csv. Render of that frame adds ~1 refresh.
+
+# 13- Own virtual world: aquarium (Tab)
+
+Assets/Scripts/FishTankWorld.cs (on Eye Camera) builds an aquarium from primitives at start-up;
+Tab switches it with the "Calibration" root (tunnel, grid, depth spheres).
+- Tank floor/back/side walls start at the screen edges -> glass = the screen, depth 900 mm.
+- Fish on loops at depths 0-800 mm; the two front ones swim out through the glass (z_W > 0).
+- Rocks (60-820 mm), swaying plants (120-800 mm), bubble columns (60, 300, 600 mm).
+- Colours fade to the water colour with depth (hand-made fog: URP strips fog variants in builds).
+- Materials copied from the primitive's default material (URP Lit), so nothing depends on Shader.Find.
