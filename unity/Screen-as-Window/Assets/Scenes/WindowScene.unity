@@ -351,6 +351,8 @@ GameObject:
   - component: {fileID: 330585544}
   - component: {fileID: 330585547}
   - component: {fileID: 330585548}
+  - component: {fileID: 330585549}
+  - component: {fileID: 330585550}
   m_Layer: 0
   m_Name: Eye Camera
   m_TagString: MainCamera
@@ -488,9 +490,49 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6add22127b8b496cb7076065b7f3859, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OffAxisProjection
-  myName: OffAxisScript
-  ScreenWidth: 286.5
-  ScreenHeight: 179
+  screenWidth: 286.5
+--- !u!114 &330585549
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74bd139737b6b40e0817df4582a77c5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenMarkerOverlay
+  screenWidthMm: 286.5
+  screenHeightMm: 179
+  markerMm: 30
+  quietMm: 4
+  show: 1
+--- !u!114 &330585550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f75c1b9f2144940698990a86eaf2e5d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EyeTracker
+  cameraName: OBS Virtual Camera
+  requestWidth: 1920
+  requestHeight: 1080
+  calibrationPath: ../../camera_calibration/camera_calibration.json
+  showStatus: 1
+  useKalman: 1
+  sigmaAcceleration: 1000
+  sigmaMeasurement: {x: 3, y: 3, z: 8}
+  maxReprojectionPx: 30
+  gate: 0
+  maxRejectedInARow: 10
+  record: 0
+  recordFolder: ../../recordings
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
