@@ -1,0 +1,99 @@
+# Screen as a Window to a Virtual World
+
+CSE462/562 Augmented Reality term project (fish-tank VR). A tracked camera is the viewer's eye; the
+laptop screen becomes a window into a 3D world rendered with a self-built off-axis projection.
+
+Unity 6 (6000.6.3f1, URP) + our own OpenCV 4.12 binding (`arucobridge.dylib`), macOS on Apple silicon.
+
+## How it works
+
+Every camera frame:
+
+1. **Detect** the 8 ArUco markers (DICT_4X4_50, IDs 10–17) that the app draws at known places on the screen.
+2. **Pose**: `solvePnP` (SQPNP) on the marker corners → camera pose; eye position in the window
+   frame `e_W = -Rᵀt`. Poses with a large reprojection error are dropped.
+3. **Filter**: constant-velocity Kalman filter on `e_W`.
+4. **Off-axis render**: the Unity camera sits at the eye, never rotates, and gets an asymmetric
+   frustum built from the screen rectangle (`OffAxisProjection.cs`).
+5. **Output**, two modes (C key):
+   - *fish-tank*: the off-axis view is shown on the screen itself, so the raw camera video already looks right;
+   - *composite*: the render is warped by a homography onto the screen quad in the camera video and blended in.
+
+Frames (all in mm): camera **C** (OpenCV: x right, y down, z forward); window **W** (origin at the
+screen centre, x right, y up, z towards the viewer); virtual world **V** = W with z flipped
+(Unity is left-handed: behind the screen is +z).
+
+## Repository
+
+| Path | What |
+|---|---|
+| `unity/Screen-as-Window` | Unity project (scene `Assets/Scenes/WindowScene.unity`) |
+| `unity/Screen-as-Window/Assets/Scripts` | `EyeTracker` (camera, markers, PnP, Kalman, recording), `OffAxisProjection`, `ScreenMarkerOverlay`, `Compositor`, `FishTankWorld`, `LatencyTest`, `KalmanFilter3D` |
+| `native/arucobridge` | C++/Obj-C++ plugin: ArUco, solvePnP, projectPoints, findHomography, AVFoundation capture |
+| `camera_calibration` | ChArUco calibration script and the result `camera_calibration.json` |
+| `unity/tests` | Kalman filter self-check |
+| `helper_tools`, `print_markers` | grid texture, printable marker frame, camera list |
+| `notes.md` | step-by-step design notes and measurements |
+
+## 1. Calibrate the camera
+
+Print the ChArUco board (11×8 squares, 50 mm squares, 30 mm markers, DICT_4X4_50). Use the camera
+exactly as in the demo: same app (PhoneCam → OBS Virtual Camera), 1920×1080 landscape, **fixed focus**
+(50 cm), stabilization off.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r camera_calibration/requirements.txt
+python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, output='camera_calibration/camera_calibration.json').run()"
+```
+
+`source` is the OpenCV camera index (`python helper_tools/find_cameras.py` lists them). Views are taken
+automatically when the board is still; cover the image corners and tilt the board 30–45°. Press Q after
+12+ views. The script fixes fx = fy and k3 = 0 (the free model overfit). Target RMS < 0.5 px.
+
+## 2. Configure the screen size
+
+Measure the visible screen area in mm and set it on the **Eye Camera** object:
+`ScreenMarkerOverlay.screenWidthMm`, `OffAxisProjection.screenWidth`, `FishTankWorld.screenWidthMm`
+(default 286.5 mm, MacBook Air 13"). The height follows the Game view's aspect ratio, so the window is
+always the visible Game view.
+
+## 3. Run
+
+**Camera permission:** launch Unity directly, not from Unity Hub (macOS asks the Hub for the camera and
+silently denies it):
+
+```bash
+open -a /Applications/Unity/Hub/Editor/6000.6.3f1/Unity.app --args -projectPath "$PWD/unity/Screen-as-Window"
+```
+
+**Demo app (recommended, true fullscreen):** in Unity choose **Build › macOS Fullscreen App**. It writes
+`build/Screen-as-Window.app`; open it from Finder and allow camera access. In the Editor,
+`Window › Fullscreen Game View` (⌘⇧⌥F) works too, but macOS keeps the menu bar strip.
+
+The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Camera").
+
+| Key | Action |
+|---|---|
+| C | fish-tank ↔ composite mode |
+| Tab | calibration scene (tunnel, grid, spheres at 10 / 50 / 200 cm) ↔ aquarium |
+| H | hide / show the status text |
+| R | start / stop recording tracking to CSV |
+| S | save the current camera frame + detected corners |
+| L | end-to-end latency test (screen flashes 10×) |
+| Esc | quit (built app) |
+
+Recordings go to `recordings/` (Editor) or `build/recordings/` (app).
+
+## Rebuilding the native plugin
+
+Only needed after changing `native/arucobridge`. Build OpenCV 4.12 statically (modules core, imgproc,
+calib3d, features2d, flann, objdetect, imgcodecs, videoio; arm64; see `notes.md` §5) into
+`~/opencv-build/install`, then:
+
+```bash
+native/arucobridge/build.sh
+python3 -I native/arucobridge/test_arucobridge.py
+```
+
+Restart Unity afterwards; it only loads the new library on start-up.
