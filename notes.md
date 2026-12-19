@@ -199,3 +199,12 @@ Limitation: homography maps straight edges; lens distortion bends the real bezel
 -> the free fx/fy ratio (2.3 % apart) squashed the model vertically: the composite quad came out
 short at top/bottom. The 13-view calibration overfit. calibrate_charuco.py now uses
 CALIB_FIX_ASPECT_RATIO | CALIB_FIX_K3. Recalibrate (same PhoneCam settings) with more views and tilts.
+
+# 12- Timing (fps, processing, latency)
+
+Status line: camera fps, app (render) fps, processing ms = one camera frame from read to camera
+update (detection + PnP + reprojection + Kalman). CSV recordings got proc_ms and app_fps columns.
+H key hides the status text (for the video).
+Latency (L key, Assets/Scripts/LatencyTest.cs): screen flashes white 10x; time from the flash to the
+first camera frame whose mean grey level rises by 20 = display + exposure + PhoneCam/USB + frame read.
+Mean/median/min/max on screen, Console and recordings/latency.csv. Render of that frame adds ~1 refresh.

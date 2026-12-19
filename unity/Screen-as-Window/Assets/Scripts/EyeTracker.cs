@@ -17,7 +17,7 @@ public class EyeTracker : MonoBehaviour
     public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";  // Editor only; a build reads StreamingAssets
-    public bool showStatus = true;
+    public bool showStatus = true;  // H key toggles (hide it for the video)
 
     [Header("Kalman filter (see KalmanFilter3D.cs)")]
     public bool useKalman = true;
@@ -57,6 +57,10 @@ public class EyeTracker : MonoBehaviour
     int rejectedReprojection, rejectedGate;
     StreamWriter csv;
     bool saveSnapshot;
+    // Timing for the report: app (render) fps and processing time of one camera frame
+    // (detection + PnP + reprojection + filter), from the new frame to the camera update.
+    float appFps, procMs;
+    long procStart;
 
     // For Compositor: the latest camera frame (RGBA, top row first) and where the 4 screen corners
     // (TL, TR, BR, BL) are in it, from this frame's raw pose (no filter lag, so the warp sticks to the bezel).
@@ -116,6 +120,8 @@ public class EyeTracker : MonoBehaviour
         if (!Application.isEditor && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Application.Quit();
         if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) record = !record;
         if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame) saveSnapshot = true;
+        if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) showStatus = !showStatus;
+        appFps = Mathf.Lerp(appFps, 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.05f);
         if (record && csv == null) StartRecording();
         if (!record && csv != null) StopRecording();
 
@@ -155,6 +161,7 @@ public class EyeTracker : MonoBehaviour
         if (pixels == null || pixels.Length != w * h * 4) pixels = new byte[w * h * 4];
         if (ArucoBridge.ab_camera_read(capture, pixels, pixels.Length) == 0) return;  // no new frame yet
         FrameWidth = w; FrameHeight = h; FrameId++;
+        procStart = System.Diagnostics.Stopwatch.GetTimestamp();
         int n = ArucoBridge.ab_detect_markers(pixels, w, h, 0, ids, corners, ids.Length);
         if (saveSnapshot) { saveSnapshot = false; SaveSnapshot(w, h, n); }
 
@@ -225,18 +232,20 @@ public class EyeTracker : MonoBehaviour
         Log(now, markers, used ? "ok" : "gate", eyeW, reproj, filtered);
 
         transform.position = new Vector3(filtered.x, filtered.y, -filtered.z);  // W -> Unity: flip z
-        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps\n" +
+        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps, app {appFps:F0} fps, processing {procMs:F1} ms\n" +
                  $"jitter (last 60): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm | " +
                  $"rejected: reprojection {rejectedReprojection}, gate {rejectedGate}" + (csv != null ? " | REC" : "");
     }
 
     // One CSV row per processed camera frame. Empty cells where there was no pose / no filter output.
+    // Called once at the end of every processed frame, so it also stops the processing timer.
     void Log(float t, int markers, string reason, Vector3? raw = null, float reproj = float.NaN, Vector3? filtered = null)
     {
+        procMs = (System.Diagnostics.Stopwatch.GetTimestamp() - procStart) * 1000f / System.Diagnostics.Stopwatch.Frequency;
         if (csv == null) return;
         string V(Vector3? v) => v.HasValue ? $"{v.Value.x:F2},{v.Value.y:F2},{v.Value.z:F2}" : ",,";
         csv.WriteLine(FormattableString.Invariant(
-            $"{t:F4},{markers},{V(raw)},{(float.IsNaN(reproj) ? "" : reproj.ToString("F3", System.Globalization.CultureInfo.InvariantCulture))},{(reason == "ok" || reason == "gate" ? kalman.LastGateDistance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "")},{reason},{V(filtered)}"));
+            $"{t:F4},{markers},{V(raw)},{(float.IsNaN(reproj) ? "" : reproj.ToString("F3", System.Globalization.CultureInfo.InvariantCulture))},{(reason == "ok" || reason == "gate" ? kalman.LastGateDistance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "")},{reason},{V(filtered)},{procMs:F2},{appFps:F1}"));
     }
 
     // Saves the camera frame (PNG) and what the tracker used (JSON) next to the recordings.
@@ -276,7 +285,7 @@ public class EyeTracker : MonoBehaviour
         string path = Path.GetFullPath(Path.Combine(folder, $"eye_{DateTime.Now:yyyyMMdd_HHmmss}.csv"));
         csv = new StreamWriter(path);
         csv.WriteLine($"# sigmaA={sigmaAcceleration} sigmaM={sigmaMeasurement} gate={gate} maxRejected={maxRejectedInARow} maxReprojPx={maxReprojectionPx} useKalman={useKalman}");
-        csv.WriteLine("time_s,markers,raw_x,raw_y,raw_z,reproj_px,gate_d2,reason,filt_x,filt_y,filt_z");
+        csv.WriteLine("time_s,markers,raw_x,raw_y,raw_z,reproj_px,gate_d2,reason,filt_x,filt_y,filt_z,proc_ms,app_fps");
         Debug.Log($"EyeTracker: recording to {path}");
     }
 
