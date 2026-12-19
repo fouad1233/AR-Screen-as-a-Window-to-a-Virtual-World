@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Off-axis el hesabı</title>
+<meta name="claude:search" content="Kareli defter sayfası gibi görünen, el yazısıyla yazılmış ders notları: off-axis (asimetrik frustum) projeksiyon matrisinin adım adım elle hesabı. Benzer üçgenlerle l, r, b, t sınırlarının bulunması, matrisin türetilmesi, sayısal örnekler, köşe kontrolü ve cevap anahtarlı alıştırmalar. Fish-tank VR, ekran-pencere projesi için çalışma kağıdı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    color-scheme: light dark;
+    --desk: light-dark(#e7e2d6, #26231e);
+    --ink: #1c2f7d;      /* mavi tükenmez */
+    --red: #c4271b;      /* kırmızı kalem */
+    --pencil: #5f5f5f;
+    --grid: #cfe0f3;
+    --margin: #f0a3a3;
+    --hand: 'Kalam', 'Noteworthy', 'Chalkboard SE', cursive;
+    --title: 'Caveat', 'Bradley Hand', cursive;
+    --math: 'Patrick Hand', 'Chalkboard SE', cursive;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--desk);
+    font: 300 16px/1.6 var(--hand);
+    color: var(--ink);
+    overflow-x: clip;
+    padding: 24px 16px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page {
+    color-scheme: light;
+    width: 100%; max-width: 210mm; min-height: 297mm;
+    margin: 0 auto 24px;
+    padding: 14mm 12mm 16mm 22mm;
+    position: relative;
+    overflow: hidden;
+    background-color: #fffef9;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 5mm 5mm;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  }
+  .page::before {           /* kırmızı kenar boşluğu çizgisi */
+    content: ""; position: absolute; top: 0; bottom: 0; left: 17mm;
+    border-left: 1.5px solid var(--margin);
+  }
+  @media (max-width: 600px) {
+    body { padding: 12px 0; }
+    .page { min-height: 0; padding: 22px 16px 36px 34px; }
+    .page::before { left: 24px; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { width: 210mm; height: 297mm; min-height: 0; margin: 0; box-shadow: none; page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+  }
+  .pno { position: absolute; bottom: 7mm; right: 12mm; color: var(--pencil); font-size: 14px; }
+  h1 { font: 700 clamp(32px, 6vw, 44px)/1.05 var(--title); margin: 0 0 4px; color: #111; }
+  h2 { font: 700 30px/1.1 var(--title); margin: 16px 0 4px; color: var(--red);
+       display: inline-block; border-bottom: 2px solid var(--red); }
+  h3 { font: 700 24px/1.15 var(--title); margin: 12px 0 2px; color: #111; }
+  p { margin: 4px 0; }
+  b { font-weight: 700; }
+  ul, ol { margin: 2px 0 4px 0; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .sub { color: var(--pencil); font-size: 15px; }
+  .m { font-family: var(--math); font-size: 18px; white-space: nowrap; }
+  .eq { font-family: var(--math); font-size: 20px; margin: 6px 0 6px 14px; overflow-x: auto; }
+  .eq.big { font-size: 23px; }
+  .r { color: var(--red); }
+  .p { color: var(--pencil); }
+  .hl { background: linear-gradient(transparent 35%, #fff27a 35%, #fff27a 88%, transparent 88%); padding: 0 2px; }
+  .box {
+    border: 2px solid var(--red);
+    border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+    padding: 8px 14px; margin: 10px 0;
+  }
+  .box.blue { border-color: var(--ink); }
+  .box.pencil { border: 1.6px dashed var(--pencil); color: #333; }
+  .tag { font: 700 22px var(--title); color: var(--red); }
+  .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; line-height: 1.2; }
+  .fr > span:first-child { border-bottom: 1.6px solid currentColor; padding: 0 3px; }
+  .fr > span:last-child { padding: 0 3px; }
+  .steps { margin: 2px 0 2px 14px; }
+  .steps div { font-family: var(--math); font-size: 19px; margin: 2px 0; }
+  .steps .c { font: 300 15px var(--hand); color: var(--pencil); margin-left: 6px; }
+  table.mx { border-collapse: separate; border-spacing: 14px 3px; font-family: var(--math); font-size: 19px;
+             border-left: 2.2px solid var(--ink); border-right: 2.2px solid var(--ink); border-radius: 10px; display: inline-table; vertical-align: middle; }
+  table.mx td { text-align: center; white-space: nowrap; }
+  table.mx.sm { font-size: 16px; border-spacing: 7px 1px; }
+  .two { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .two > div { flex: 1 1 300px; }
+  svg { max-width: 100%; height: auto; }
+  svg text { font-family: var(--hand); }
+  .ans div { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<!-- ======================= SAYFA 1 ======================= -->
+<div class="page">
+  <h1>Off-Axis Projeksiyon — El Hesabı Defteri</h1>
+  <p class="sub">Ekran = pencere. Göz nereye giderse gitsin, görüntünün kenarları ekranın kenarlarına yapışık kalmalı.</p>
+
+  <h2>0) Elimizdeki her şey</h2>
+  <ul>
+    <li>Ekran genişliği <span class="m">W = 286.5 mm</span>, yüksekliği <span class="m">H = 179 mm</span></li>
+    <li>Ekranın merkezi = orijin <span class="m">(0, 0, 0)</span>. Ekran <span class="m">z = 0</span> düzleminde duruyor.</li>
+    <li>Köşeler: <span class="m">x = ±143.25</span>, <span class="m">y = ±89.5</span> <span class="p">(yarı genişlik, yarı yükseklik)</span></li>
+    <li>Göz (kamera): <span class="m">e = (e<sub>x</sub>, e<sub>y</sub>, e<sub>z</sub>)</span>, Unity'de <span class="m">e<sub>z</sub> &lt; 0</span> → ekranın önünde</li>
+    <li>Near <span class="m">n = 10</span>, far <span class="m">f = 5000</span> <span class="p">(mm)</span></li>
+    <li><span class="r">Kamera ASLA dönmez.</span> Hep ekrana dik bakar. Eğilmeyi piramidin yamukluğu yapar.</li>
+  </ul>
+
+  <h3>Üstten bakış (x–z düzlemi)</h3>
+  <svg width="600" height="330" viewBox="0 0 600 330">
+    <!-- ekran -->
+    <line x1="80" y1="50" x2="480" y2="50" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+    <text x="490" y="56" font-size="15" fill="#111">ekran (z = 0)</text>
+    <text x="62" y="35" font-size="14" fill="#1c2f7d">−W/2</text>
+    <text x="462" y="35" font-size="14" fill="#1c2f7d">+W/2</text>
+    <line x1="280" y1="40" x2="280" y2="60" stroke="#6b6b6b" stroke-width="1.5"/>
+    <text x="268" y="35" font-size="13" fill="#6b6b6b">x = 0</text>
+    <!-- göz -->
+    <circle cx="350" cy="280" r="7" fill="#c4271b"/>
+    <text x="362" y="296" font-size="15" fill="#c4271b">göz e (sağa kaymış)</text>
+    <!-- ışınlar -->
+    <line x1="350" y1="280" x2="80" y2="50" stroke="#1c2f7d" stroke-width="2" stroke-linecap="round"/>
+    <line x1="350" y1="280" x2="480" y2="50" stroke="#1c2f7d" stroke-width="2" stroke-linecap="round"/>
+    <!-- gözün dik izdüşümü -->
+    <line x1="350" y1="280" x2="350" y2="50" stroke="#6b6b6b" stroke-width="1.4" stroke-dasharray="6 5"/>
+    <text x="356" y="170" font-size="15" fill="#6b6b6b">d = −e<tspan baseline-shift="sub" font-size="11">z</tspan></text>
+    <!-- near düzlemi -->
+    <line x1="303" y1="240" x2="373" y2="240" stroke="#c4271b" stroke-width="3" stroke-linecap="round"/>
+    <text x="230" y="246" font-size="14" fill="#c4271b">near (n)</text>
+    <text x="318" y="232" font-size="15" fill="#c4271b">l</text>
+    <text x="358" y="232" font-size="15" fill="#c4271b">r</text>
+    <line x1="395" y1="240" x2="395" y2="280" stroke="#c4271b" stroke-width="1.3"/>
+    <text x="400" y="265" font-size="13" fill="#c4271b">n</text>
+    <!-- e_x -->
+    <line x1="280" y1="70" x2="350" y2="70" stroke="#6b6b6b" stroke-width="1.3"/>
+    <text x="300" y="88" font-size="14" fill="#6b6b6b">e<tspan baseline-shift="sub" font-size="10">x</tspan></text>
+  </svg>
+
+  <div class="box blue">
+    <b>Plan:</b> 4 sayı bul <span class="m">(l, r, b, t)</span> → 1 matris kur <span class="m">P</span>.<br>
+    <span class="m">l</span> = sol, <span class="m">r</span> = sağ, <span class="m">b</span> = alt, <span class="m">t</span> = üst. Hepsi <b>near düzleminde</b>, gözün tam önündeki noktaya göre ölçülür.
+    Gözün solu negatif, sağı pozitif.
+  </div>
+  <div class="pno">1</div>
+</div>
+
+<!-- ======================= SAYFA 2 ======================= -->
+<div class="page">
+  <h2>1) Gözün ekrana uzaklığı</h2>
+  <div class="eq big">d = −e<sub>z</sub></div>
+  <p>Örnek: <span class="m">e<sub>z</sub> = −600</span> → <span class="m">d = 600</span>. <span class="r">d mutlaka &gt; 0 olmalı</span> (göz ekranın önünde). Değilse PnP ters çözüm vermiştir.</p>
+
+  <h2>2) Benzer üçgenler → r, l, t, b</h2>
+  <div class="two">
+    <div>
+      <p>Gözün tam önünden bakınca, ekranın <b>sağ kenarı</b> ne kadar sağda?</p>
+      <div class="eq">(sağ kenar) − (gözün x'i) = W/2 − e<sub>x</sub></div>
+      <p>Bu mesafe gözden <span class="m">d</span> uzaklıkta. Near düzlemi ise <span class="m">n</span> uzaklıkta.
+        Büyük üçgen ile küçük üçgen <b>benzer</b> (aynı açı):</p>
+      <div class="eq big">
+        <span class="fr"><span>r</span><span>n</span></span> =
+        <span class="fr"><span>W/2 − e<sub>x</sub></span><span>d</span></span>
+        &nbsp;⇒&nbsp; <span class="hl">r = (W/2 − e<sub>x</sub>) · <span class="fr"><span>n</span><span>d</span></span></span>
+      </div>
+    </div>
+    <svg width="230" height="250" viewBox="0 0 230 250">
+      <line x1="30" y1="30" x2="200" y2="30" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+      <text x="168" y="20" font-size="13" fill="#111">ekran</text>
+      <circle cx="40" cy="220" r="6" fill="#c4271b"/>
+      <text x="50" y="240" font-size="13" fill="#c4271b">göz</text>
+      <line x1="40" y1="220" x2="40" y2="30" stroke="#6b6b6b" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <line x1="40" y1="220" x2="200" y2="30" stroke="#1c2f7d" stroke-width="2"/>
+      <text x="62" y="22" font-size="13" fill="#1c2f7d">W/2 − e<tspan baseline-shift="sub" font-size="9">x</tspan></text>
+      <line x1="40" y1="170" x2="82" y2="170" stroke="#c4271b" stroke-width="3"/>
+      <text x="88" y="175" font-size="14" fill="#c4271b">r</text>
+      <text x="8" y="130" font-size="14" fill="#6b6b6b">d</text>
+      <text x="22" y="200" font-size="13" fill="#c4271b">n</text>
+    </svg>
+  </div>
+
+  <p>Aynı mantıkla diğer üçü (sadece kenar değişiyor):</p>
+  <div class="eq">l = (−W/2 − e<sub>x</sub>) · n / d</div>
+  <div class="eq">t = (&nbsp;H/2 − e<sub>y</sub>) · n / d</div>
+  <div class="eq">b = (−H/2 − e<sub>y</sub>) · n / d</div>
+
+  <div class="box">
+    <span class="tag">Kısayol / kontrol:</span> farklarda göz pozisyonu sadeleşir:
+    <div class="eq">r − l = W · n / d &nbsp;&nbsp;&nbsp;&nbsp; t − b = H · n / d</div>
+    Hesabın bitince bunu kontrol et. Tutmuyorsa bir işaret hatası var.
+  </div>
+
+  <div class="box pencil">
+    <b>Defterine yaz:</b> 4 formülü 3 kez, bakmadan yaz. Sonra kendine sor:
+    "göz sağa gidince <span class="m">l</span> ve <span class="m">r</span> nasıl değişir?"
+    (Cevap: ikisi de azalır, yani sola kayar.)
+  </div>
+  <div class="pno">2</div>
+</div>
+
+<!-- ======================= SAYFA 3 ======================= -->
+<div class="page">
+  <h2>Örnek A — göz tam ortada</h2>
+  <p><span class="m">e = (0, 0, −600)</span></p>
+  <div class="steps">
+    <div>d = −(−600) = 600</div>
+    <div>n / d = 10 / 600 = 1/60 ≈ 0.016667 <span class="c">← hepsini 60'a böleceğiz</span></div>
+    <div>r = (143.25 − 0) / 60 = <span class="r">2.38750</span></div>
+    <div>l = (−143.25 − 0) / 60 = <span class="r">−2.38750</span></div>
+    <div>t = (89.5 − 0) / 60 = <span class="r">1.49167</span></div>
+    <div>b = (−89.5 − 0) / 60 = <span class="r">−1.49167</span></div>
+  </div>
+  <div class="box blue">
+    Simetrik: <span class="m">l = −r</span>, <span class="m">b = −t</span> → normal kamera.<br>
+    <b>Kontrol:</b> dikey açı = <span class="m">2 · atan(t / n) = 2 · atan(0.149167) ≈ 16.97°</span>.
+    Inspector'a yazdığın <b>FOV 17</b> buradan geliyordu!
+  </div>
+
+  <h2>Örnek B — göz 10 cm sağda</h2>
+  <p><span class="m">e = (100, 0, −600)</span></p>
+  <div class="steps">
+    <div>d = 600, &nbsp; n / d = 1/60</div>
+    <div>r = (143.25 − 100) / 60 = 43.25 / 60 = <span class="r">0.72083</span></div>
+    <div>l = (−143.25 − 100) / 60 = −243.25 / 60 = <span class="r">−4.05417</span></div>
+    <div>t = (89.5 − 0) / 60 = <span class="r">1.49167</span></div>
+    <div>b = (−89.5 − 0) / 60 = <span class="r">−1.49167</span></div>
+  </div>
+  <div class="steps">
+    <div>Kontrol: r − l = 0.72083 + 4.05417 = 4.775</div>
+    <div>W · n / d = 286.5 / 60 = 4.775 &nbsp;✓</div>
+  </div>
+  <div class="box">
+    <b>Yorum:</b> <span class="m">|l| = 4.05</span> çok büyük, <span class="m">r = 0.72</span> küçük → piramit <b>sola yamuk</b>.<br>
+    Göz sağda olduğu için pencereden içerinin <b>sol tarafını</b> daha geniş görüyor.
+    Gerçek pencerede de böyle: sağa gidersen odanın solunu görürsün.
+  </div>
+  <div class="box pencil">
+    <b>Sen dene:</b> göz <span class="m">(−100, 0, −600)</span> olsaydı? Tahminin: l ve r'nin yerleri değişir mi?
+    Hesapla ve gör. (İpucu: <span class="m">l = −0.72083</span>, <span class="m">r = 4.05417</span>)
+  </div>
+  <div class="pno">3</div>
+</div>
+
+<!-- ======================= SAYFA 4 ======================= -->
+<div class="page">
+  <h2>3) Matrisin 1. satırını türet</h2>
+  <p>Unity'nin <b>kamera uzayında</b> kamera <span class="m">−z</span>'ye bakar (OpenGL kuralı). Bir nokta
+    <span class="m">(x<sub>c</sub>, y<sub>c</sub>, z<sub>c</sub>)</span>, önümüzdeyse <span class="m">z<sub>c</sub> &lt; 0</span>, uzaklığı <span class="m">−z<sub>c</sub></span>.</p>
+
+  <h3>Adım a — near düzlemine izdüşür (benzer üçgen yine!)</h3>
+  <div class="eq big">x<sub>n</sub> = n · <span class="fr"><span>x<sub>c</sub></span><span>−z<sub>c</sub></span></span></div>
+
+  <h3>Adım b — [l, r] aralığını [−1, +1]'e çek</h3>
+  <div class="eq big">x<sub>ndc</sub> = <span class="fr"><span>2 · x<sub>n</sub> − (r + l)</span><span>r − l</span></span></div>
+  <div class="steps">
+    <div>kontrol: x<sub>n</sub> = l → (2l − r − l)/(r − l) = (l − r)/(r − l) = −1 ✓</div>
+    <div>kontrol: x<sub>n</sub> = r → (2r − r − l)/(r − l) = +1 ✓</div>
+  </div>
+
+  <h3>Adım c — GPU bölmeyi kendisi yapar: her şeyi (−z<sub>c</sub>) ile çarp</h3>
+  <p>GPU sonunda <span class="m">w</span>'ya böler. Biz <span class="m">w = −z<sub>c</sub></span> seçeceğiz, o yüzden bölmeden önceki hali yazıyoruz:</p>
+  <div class="eq big">x<sub>clip</sub> = x<sub>ndc</sub> · (−z<sub>c</sub>) =
+    <span class="hl"><span class="fr"><span>2n</span><span>r − l</span></span> · x<sub>c</sub> + <span class="fr"><span>r + l</span><span>r − l</span></span> · z<sub>c</sub></span></div>
+  <p>→ 1. satır: <span class="m">[ 2n/(r−l), &nbsp;0, &nbsp;(r+l)/(r−l), &nbsp;0 ]</span></p>
+
+  <h3>Diğer satırlar</h3>
+  <ul>
+    <li><b>2. satır:</b> aynısı, y için → <span class="m">[ 0, 2n/(t−b), (t+b)/(t−b), 0 ]</span></li>
+    <li><b>4. satır:</b> <span class="m">w = −z<sub>c</sub></span> → <span class="m">[ 0, 0, −1, 0 ]</span></li>
+    <li><b>3. satır (derinlik):</b> near → −1, far → +1. Görüntüyü kaydırmaz, sadece depth buffer için:
+      <span class="m">[ 0, 0, −(f+n)/(f−n), −2fn/(f−n) ]</span> <span class="r">→ türetmesi bir sonraki sayfada</span></li>
+  </ul>
+
+  <div class="eq" style="margin-top:10px">P =
+    <table class="mx">
+      <tr><td>2n/(r−l)</td><td>0</td><td class="r">(r+l)/(r−l)</td><td>0</td></tr>
+      <tr><td>0</td><td>2n/(t−b)</td><td class="r">(t+b)/(t−b)</td><td>0</td></tr>
+      <tr><td>0</td><td>0</td><td>−(f+n)/(f−n)</td><td>−2fn/(f−n)</td></tr>
+      <tr><td>0</td><td>0</td><td>−1</td><td>0</td></tr>
+    </table>
+  </div>
+  <div class="box">
+    <span class="r">Kırmızı</span> iki terim off-axis'i yapan <b>eğiklik</b> terimleri. Göz ortadayken
+    <span class="m">r + l = 0</span> ve <span class="m">t + b = 0</span> olduğu için sıfır olurlar → normal kamera.
+  </div>
+  <div class="pno">4</div>
+</div>
+
+<!-- ======================= SAYFA 5 (derinlik türetme) ======================= -->
+<div class="page">
+  <h2>3½) Derinlik satırını türet</h2>
+  <p>Aradığımız 3. satır: <span class="m">[ a, b, A, B ]</span>. 4 bilinmeyen var, adım adım azaltacağız.</p>
+
+  <h3>Adım a — x ve y'ye bağlı olmamalı</h3>
+  <p>Derinlik, noktanın ekranda <b>nerede</b> olduğuna değil, <b>ne kadar uzak</b> olduğuna bağlı. O yüzden <span class="m">a = 0, b = 0</span>.</p>
+  <div class="eq big">z<sub>clip</sub> = A · z<sub>c</sub> + B · 1 <span class="p" style="font-size:16px">(1 = noktanın 4. bileşeni, w = 1)</span></div>
+
+  <h3>Adım b — GPU bunu da w'ya böler</h3>
+  <p>x ve y için <span class="m">w<sub>clip</sub> = −z<sub>c</sub></span> seçtik (4. satır). GPU <b>tek bir w</b> ile x, y ve z'nin hepsini böler:</p>
+  <div class="eq big">z<sub>ndc</sub> = <span class="fr"><span>A · z<sub>c</sub> + B</span><span>−z<sub>c</sub></span></span></div>
+  <p>Uzaklığa <span class="m">D = −z<sub>c</sub></span> diyelim (yani <span class="m">z<sub>c</sub> = −D</span>, <span class="m">D &gt; 0</span>):</p>
+  <div class="steps">
+    <div>z<sub>ndc</sub> = (A · (−D) + B) / D = −A·D/D + B/D</div>
+  </div>
+  <div class="eq big"><span class="hl">z<sub>ndc</sub> = −A + <span class="fr"><span>B</span><span>D</span></span></span></div>
+  <div class="box blue">
+    <b>Ana fikir:</b> derinlik <span class="m">sabit + sabit / D</span> şeklinde olmak <b>zorunda</b>. Başka seçeneğimiz yok,
+    çünkü bölen w zaten x, y için seçildi. Elimizde sadece 2 bilinmeyen kaldı: <span class="m">A</span> ve <span class="m">B</span>.
+    2 bilinmeyen → 2 şart yeter.
+  </div>
+
+  <h3>Adım c — 2 şartı yaz</h3>
+  <div class="steps">
+    <div>near'daki nokta (D = n) → −1 olsun: &nbsp; <span class="r">−A + B/n = −1</span> &nbsp; (1)</div>
+    <div>far'daki nokta (D = f) → +1 olsun: &nbsp; <span class="r">−A + B/f = +1</span> &nbsp; (2)</div>
+  </div>
+
+  <h3>Adım d — B'yi bul: (2) − (1), A'lar gider</h3>
+  <div class="steps">
+    <div>B/f − B/n = 1 − (−1) = 2</div>
+    <div>B · (n − f) / (f·n) = 2 <span class="c">← payda eşitle: 1/f − 1/n = (n − f)/(fn)</span></div>
+    <div>B = 2fn / (n − f)</div>
+  </div>
+  <div class="eq big"><span class="hl">B = −<span class="fr"><span>2fn</span><span>f − n</span></span></span> &nbsp;✓ <span class="p" style="font-size:16px">(işareti çevirdik: n − f = −(f − n))</span></div>
+
+  <div class="pno">5</div>
+</div>
+
+<!-- ======================= SAYFA 6 (derinlik sayılarla) ======================= -->
+<div class="page">
+  <h3>Adım e — A'yı bul: B'yi (1)'e koy</h3>
+  <div class="steps">
+    <div>B/n = −2fn / ((f − n)·n) = −2f / (f − n) <span class="c">← n'ler sadeleşti</span></div>
+    <div>(1): −A = −1 − B/n = −1 + 2f/(f − n)</div>
+    <div>−A = (−(f − n) + 2f) / (f − n) = (−f + n + 2f) / (f − n) = (f + n)/(f − n)</div>
+  </div>
+  <div class="eq big"><span class="hl">A = −<span class="fr"><span>f + n</span><span>f − n</span></span></span> &nbsp;✓</div>
+  <p>İşte 3. satır: <span class="m">[ 0, 0, −(f+n)/(f−n), −2fn/(f−n) ]</span>. Artık ezber değil, 2 denklemin çözümü!</p>
+  <h2>Derinlik — sayılarla</h2>
+  <p><span class="m">n = 10, f = 5000</span></p>
+  <div class="steps">
+    <div>A = −(5000 + 10)/(5000 − 10) = −5010/4990 = <span class="r">−1.004008</span></div>
+    <div>B = −2 · 5000 · 10 / 4990 = −100000/4990 = <span class="r">−20.04008</span></div>
+    <div>formül: z<sub>ndc</sub> = −A + B/D = 1.004008 − 20.04008 / D</div>
+    <div>Kontrol D = 10: &nbsp; 1.004008 − 2.004008 = <span class="r">−1</span> ✓</div>
+    <div>Kontrol D = 5000: 1.004008 − 0.004008 = <span class="r">+1</span> ✓</div>
+  </div>
+
+  <h3>Bizim sahne (göz A, e<sub>z</sub> = −600 → D = z + 600)</h3>
+  <div class="steps">
+    <div>D = 20 mm &nbsp;&nbsp; → z<sub>ndc</sub> = 0.002 <span class="c">← daha 2 cm, yarı yol bitti!</span></div>
+    <div>D = 100 mm &nbsp; → 0.804</div>
+    <div>Kırmızı küre (z = 100, D = 700) &nbsp; → <span class="r">0.9754</span></div>
+    <div>Sarı küre (z = 500, D = 1100) &nbsp; → <span class="r">0.9858</span></div>
+    <div>Mavi küre (z = 2000, D = 2600) → <span class="r">0.9963</span></div>
+  </div>
+
+  <svg width="500" height="235" viewBox="0 0 500 235">
+    <line x1="50" y1="200" x2="50" y2="20" stroke="#111" stroke-width="1.6"/>
+    <line x1="45" y1="110" x2="465" y2="110" stroke="#111" stroke-width="1.6"/>
+    <line x1="50" y1="30" x2="450" y2="30" stroke="#6b6b6b" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <line x1="50" y1="190" x2="450" y2="190" stroke="#6b6b6b" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <text x="20" y="35" font-size="14" fill="#1c2f7d">+1</text>
+    <text x="30" y="115" font-size="14" fill="#1c2f7d">0</text>
+    <text x="22" y="195" font-size="14" fill="#1c2f7d">−1</text>
+    <text x="8" y="16" font-size="14" fill="#1c2f7d">z<tspan baseline-shift="sub" font-size="10">ndc</tspan></text>
+    <text x="125" y="128" font-size="13" fill="#6b6b6b">100</text>
+    <text x="205" y="128" font-size="13" fill="#6b6b6b">200</text>
+    <text x="285" y="128" font-size="13" fill="#6b6b6b">300</text>
+    <text x="365" y="128" font-size="13" fill="#6b6b6b">400</text>
+    <text x="440" y="128" font-size="13" fill="#6b6b6b">500</text>
+    <text x="410" y="150" font-size="15" fill="#1c2f7d">D (mm)</text>
+    <polyline fill="none" stroke="#1c2f7d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+      points="58.0,190.0 58.8,175.4 59.6,163.3 60.4,153.0 61.2,144.2 62.0,136.6 62.8,129.9 63.6,124.0 64.4,118.7 65.2,114.1 66.0,109.8 66.8,106.0 67.6,102.6 68.4,99.4 69.2,96.5 70.0,93.8 70.8,91.3 71.6,89.1 72.4,86.9 73.2,85.0 74.0,83.1 74.8,81.4 75.6,79.8 76.4,78.3 77.2,76.8 78.0,75.5 78.8,74.2 79.6,73.0 80.4,71.9 81.2,70.8 82.0,69.8 86.0,65.3 90.0,61.7 94.0,58.8 98.0,56.4 102.0,54.3 106.0,52.6 110.0,51.1 114.0,49.7 118.0,48.5 122.0,47.5 126.0,46.6 130.0,45.7 134.0,44.9 138.0,44.3 142.0,43.6 146.0,43.0 150.0,42.5 154.0,42.0 158.0,41.6 162.0,41.1 166.0,40.7 170.0,40.4 186.0,39.1 202.0,38.1 218.0,37.3 234.0,36.6 250.0,36.1 266.0,35.6 282.0,35.2 298.0,34.9 314.0,34.5 330.0,34.3 346.0,34.0 362.0,33.8 378.0,33.6 394.0,33.4 410.0,33.2 426.0,33.1 442.0,33.0"/>
+    <circle cx="58" cy="190" r="4.5" fill="#c4271b"/>
+    <text x="66" y="208" font-size="13" fill="#c4271b">D = n = 10 → −1</text>
+    <circle cx="66" cy="110" r="4.5" fill="#c4271b"/>
+    <text x="74" y="98" font-size="13" fill="#c4271b">D = 20 → 0</text>
+    <text x="250" y="60" font-size="14" fill="#c4271b">sahnemiz burada: hepsi 0.97–1 arası</text>
+  </svg>
+
+  <div class="pno">6</div>
+</div>
+
+<!-- ======================= derinlik: neden önemli ======================= -->
+<div class="page">
+  <div class="box">
+    <span class="tag">Neden önemli?</span> Eğri doğrusal değil, <span class="m">1/D</span> gibi.
+    <span class="m">[−1, 0]</span> aralığının tamamı sadece <span class="m">D = 10…20 mm</span>'ye harcanıyor.
+    Sıfır noktası: <span class="m">−A + B/D = 0 → D = 2fn/(f+n) ≈ 2n</span>.
+    Bütün sahne <span class="m">0.97…1</span> arasına sıkışıyor. Depth buffer'ın hassasiyeti sınırlı olduğu için uzak objeler
+    birbirine karışabilir (z-fighting). <b>Çözüm:</b> <span class="m">n</span>'yi gereksiz küçük yapma. <span class="m">f/n</span> oranı ne kadar küçükse o kadar iyi.
+  </div>
+  <div class="box blue">
+    <b>Bonus:</b> neden <span class="m">1/D</span> iyi bir şey? Bir üçgenin içinde, ekranda <b>doğrusal</b> değişen şey <span class="m">D</span> değil,
+    <span class="m">1/D</span>'dir. GPU derinliği pikseller arasında basit doğrusal interpolasyonla doğru bulabiliyor.
+  </div>
+  <div class="box pencil">
+    <b>Unity notu:</b> Mac'te Unity Metal kullanır ve "reversed-Z" (near = 1, far = 0) çalışır. Sen yine de bu
+    OpenGL halini (−1…+1) <span class="m">camera.projectionMatrix</span>'e ver. Unity GPU'ya göndermeden önce kendisi çevirir.
+  </div>
+  <div class="box pencil">
+    <b>Sen dene:</b>
+    <ol>
+      <li><span class="m">n = 10, f = 5000</span>, <span class="m">D = 40</span> için <span class="m">z<sub>ndc</sub></span>?</li>
+      <li><span class="m">n = 1, f = 5000</span> olsaydı <span class="m">A, B</span> ve sıfır noktası <span class="m">D</span> kaç?</li>
+      <li>Adım d'yi bu sefer (1)'den A'yı çekip (2)'ye koyarak çöz. Aynı B çıkmalı.</li>
+    </ol>
+    <span class="p" style="font-size:15px">Cevaplar: 1) 1.004008 − 0.501002 = 0.503006 &nbsp; 2) A = −5001/4999 = −1.000400, B = −10000/4999 = −2.000400, D ≈ 2.0 mm (ayrım daha da kötü!)</span>
+  </div>
+  <div class="pno">7</div>
+</div>
+
+<!-- ======================= SAYFA 5 ======================= -->
+<div class="page">
+  <h2>Örnek B'nin matrisi — sayı sayı</h2>
+  <p><span class="m">e = (100, 0, −600)</span>, &nbsp; <span class="m">l = −4.05417, r = 0.72083, b = −1.49167, t = 1.49167</span>, &nbsp; <span class="m">n = 10, f = 5000</span></p>
+  <div class="steps">
+    <div>2n / (r − l) = 20 / 4.775 = <span class="r">4.18848</span></div>
+    <div>(r + l) / (r − l) = (0.72083 − 4.05417) / 4.775 = −3.33333 / 4.775 = <span class="r">−0.69808</span></div>
+    <div>2n / (t − b) = 20 / 2.98333 = <span class="r">6.70391</span></div>
+    <div>(t + b) / (t − b) = 0 / 2.98333 = <span class="r">0</span> <span class="c">← göz y'de ortada</span></div>
+    <div>−(f + n) / (f − n) = −5010 / 4990 = <span class="r">−1.004008</span></div>
+    <div>−2fn / (f − n) = −100000 / 4990 = <span class="r">−20.04008</span></div>
+  </div>
+
+  <div class="eq" style="margin-top:10px">P<sub>B</sub> =
+    <table class="mx">
+      <tr><td>4.18848</td><td>0</td><td class="r">−0.69808</td><td>0</td></tr>
+      <tr><td>0</td><td>6.70391</td><td class="r">0</td><td>0</td></tr>
+      <tr><td>0</td><td>0</td><td>−1.004008</td><td>−20.04008</td></tr>
+      <tr><td>0</td><td>0</td><td>−1</td><td>0</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <span class="tag">Süper kısayol:</span> <span class="m">n</span> sadeleşiyor! Formülleri yerine koyunca:
+    <div class="eq">2n/(r − l) = 2d / W &nbsp;&nbsp;&nbsp; (r + l)/(r − l) = −2e<sub>x</sub> / W</div>
+    <div class="eq">2n/(t − b) = 2d / H &nbsp;&nbsp;&nbsp; (t + b)/(t − b) = −2e<sub>y</sub> / H</div>
+    <div class="steps">
+      <div>Kontrol: 2 · 600 / 286.5 = 1200 / 286.5 = 4.18848 ✓</div>
+      <div>Kontrol: −2 · 100 / 286.5 = −200 / 286.5 = −0.69808 ✓</div>
+    </div>
+    Yani görüntü sadece <b>gözün ekrana göre konumuna</b> (d, e<sub>x</sub>, e<sub>y</sub>) ve <b>ekranın boyutuna</b> bağlı.
+    <span class="m">n</span> sadece derinlik satırını etkiler.
+  </div>
+  <div class="box pencil">
+    <b>Sen dene:</b> kısayolu kendin türet. <span class="m">r − l = W·n/d</span>'yi
+    <span class="m">2n/(r−l)</span>'ye koy, <span class="m">n</span>'ler gider. <span class="m">r + l</span>'yi de hesapla:
+    <span class="m">r + l = −2e<sub>x</sub>·n/d</span>.
+  </div>
+  <div class="pno">8</div>
+</div>
+
+<!-- ======================= Zincir: nokta → piksel ======================= -->
+<div class="page">
+  <h2>Bir nokta baştan sona: matris formülleri</h2>
+  <p>Nokta <b>4 bileşenli</b> yazılır (sonuna 1). İki matris çarpımı, bir bölme, bir ölçekleme:</p>
+  <div class="box blue"><div class="eq big" style="margin:0"><table class="mx sm"><tr><td>x<sub>clip</sub></td></tr><tr><td>y<sub>clip</sub></td></tr><tr><td>z<sub>clip</sub></td></tr><tr><td>w</td></tr></table> = P · V · <table class="mx sm"><tr><td>x</td></tr><tr><td>y</td></tr><tr><td>z</td></tr><tr><td>1</td></tr></table></div></div>
+
+  <h3>Adım 1 — dünya → kamera &nbsp;(V = view matrisi)</h3>
+  <div class="eq"><table class="mx sm"><tr><td>x<sub>c</sub></td></tr><tr><td>y<sub>c</sub></td></tr><tr><td>z<sub>c</sub></td></tr><tr><td>1</td></tr></table> = <table class="mx sm"><tr><td>1</td><td>0</td><td>0</td><td>−e<sub>x</sub></td></tr><tr><td>0</td><td>1</td><td>0</td><td>−e<sub>y</sub></td></tr><tr><td>0</td><td>0</td><td>−1</td><td>e<sub>z</sub></td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table> · <table class="mx sm"><tr><td>x</td></tr><tr><td>y</td></tr><tr><td>z</td></tr><tr><td>1</td></tr></table> = <table class="mx sm"><tr><td>x − e<sub>x</sub></td></tr><tr><td>y − e<sub>y</sub></td></tr><tr><td>−z + e<sub>z</sub></td></tr><tr><td>1</td></tr></table></div>
+  <p class="sub">Kamera dönmediği için V sadece kaydırır ve z'yi çevirir.</p>
+
+  <h3>Adım 2 — kamera → clip &nbsp;(P = projeksiyon matrisi)</h3>
+  <div class="eq"><table class="mx sm"><tr><td>x<sub>clip</sub></td></tr><tr><td>y<sub>clip</sub></td></tr><tr><td>z<sub>clip</sub></td></tr><tr><td>w</td></tr></table> = <table class="mx sm"><tr><td>2n/(r−l)</td><td>0</td><td><span class="r">(r+l)/(r−l)</span></td><td>0</td></tr><tr><td>0</td><td>2n/(t−b)</td><td><span class="r">(t+b)/(t−b)</span></td><td>0</td></tr><tr><td>0</td><td>0</td><td>A</td><td>B</td></tr><tr><td>0</td><td>0</td><td>−1</td><td>0</td></tr></table> · <table class="mx sm"><tr><td>x<sub>c</sub></td></tr><tr><td>y<sub>c</sub></td></tr><tr><td>z<sub>c</sub></td></tr><tr><td>1</td></tr></table></div>
+  <div class="eq">= <table class="mx sm"><tr><td>2n/(r−l) · x<sub>c</sub> + (r+l)/(r−l) · z<sub>c</sub></td></tr><tr><td>2n/(t−b) · y<sub>c</sub> + (t+b)/(t−b) · z<sub>c</sub></td></tr><tr><td>A · z<sub>c</sub> + B</td></tr><tr><td>−z<sub>c</sub></td></tr></table>
+    &nbsp;<span class="p" style="font-size:15px">A = −(f+n)/(f−n), &nbsp;B = −2fn/(f−n)</span></div>
+
+  <h3>Adım 3 — w'ya böl &nbsp;(GPU yapar)</h3>
+  <div class="eq"><table class="mx sm"><tr><td>x<sub>ndc</sub></td></tr><tr><td>y<sub>ndc</sub></td></tr><tr><td>z<sub>ndc</sub></td></tr></table> = <span class="fr"><span>1</span><span>w</span></span> · <table class="mx sm"><tr><td>x<sub>clip</sub></td></tr><tr><td>y<sub>clip</sub></td></tr><tr><td>z<sub>clip</sub></td></tr></table> &nbsp;<span class="p" style="font-size:15px">← hepsi −1…+1</span></div>
+
+  <h3>Adım 4 — NDC → piksel &nbsp;(G × Y görüntü)</h3>
+  <div class="eq"><table class="mx sm"><tr><td>p<sub>x</sub></td></tr><tr><td>p<sub>y</sub></td></tr></table> = <table class="mx sm"><tr><td>G/2</td><td>0</td></tr><tr><td>0</td><td>−Y/2</td></tr></table> · <table class="mx sm"><tr><td>x<sub>ndc</sub></td></tr><tr><td>y<sub>ndc</sub></td></tr></table> + <table class="mx sm"><tr><td>G/2</td></tr><tr><td>Y/2</td></tr></table></div>
+
+  <div class="box pencil">
+    Unity'de tam hali <span class="m">clip = P · V · M · nokta</span> (M = objenin kendi konumu/ölçeği).
+    M, V, bölme ve piksel adımını Unity yapar. <b>Sen sadece P'yi verirsin.</b>
+  </div>
+
+  <div class="pno">9</div>
+</div>
+
+<!-- ======================= Zincir: sayılarla ======================= -->
+<div class="page">
+  <h2>Zincir — sayılarla</h2>
+  <h3>Kırmızı küre (−80, −74.5, 100), göz B (100, 0, −600)</h3>
+  <div class="steps">
+    <div>1) V<sub>B</sub> ile çarp:</div>
+  </div>
+  <div class="eq"><table class="mx sm"><tr><td>1</td><td>0</td><td>0</td><td>−100</td></tr><tr><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>−1</td><td>−600</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table> · <table class="mx sm"><tr><td>−80</td></tr><tr><td>−74.5</td></tr><tr><td>100</td></tr><tr><td>1</td></tr></table> = <table class="mx sm r"><tr><td>−180</td></tr><tr><td>−74.5</td></tr><tr><td>−700</td></tr><tr><td>1</td></tr></table></div>
+  <div class="steps">
+    <div>2) P<sub>B</sub> ile çarp, <b>her satır bir bileşen</b> verir:</div>
+  </div>
+  <div class="eq" style="font-size:17px">
+    <table class="mx" style="font-size:17px; border-spacing:8px 2px">
+      <tr><td>4.18848</td><td>0</td><td>−0.69808</td><td>0</td></tr>
+      <tr><td>0</td><td>6.70391</td><td>0</td><td>0</td></tr>
+      <tr><td>0</td><td>0</td><td>−1.004008</td><td>−20.04008</td></tr>
+      <tr><td>0</td><td>0</td><td>−1</td><td>0</td></tr>
+    </table> ·
+    <table class="mx" style="font-size:17px; border-spacing:8px 2px"><tr><td>−180</td></tr><tr><td>−74.5</td></tr><tr><td>−700</td></tr><tr><td>1</td></tr></table> =
+    <table class="mx r" style="font-size:17px; border-spacing:8px 2px"><tr><td>−265.27</td></tr><tr><td>−499.44</td></tr><tr><td>682.77</td></tr><tr><td>700</td></tr></table>
+  </div>
+  <div class="steps">
+    <div>x<sub>clip</sub> = 4.18848·(−180) + (−0.69808)·(−700) = −753.93 + 488.66 = −265.27</div>
+    <div>y<sub>clip</sub> = 6.70391·(−74.5) = −499.44</div>
+    <div>z<sub>clip</sub> = −1.004008·(−700) + (−20.04008)·<b>1</b> = 702.81 − 20.04 = 682.77 <span class="c">← 4. bileşen 1 burada işe yarıyor</span></div>
+    <div>w = −1·(−700) = 700</div>
+    <div>3) NDC = (−265.27/700, −499.44/700, 682.77/700) = <span class="r">(−0.37896, −0.71349, 0.97538)</span></div>
+    <div>4) p<sub>x</sub> = (−0.37896 + 1)/2 · 1280 = <span class="r">397.5</span> &nbsp; p<sub>y</sub> = (1 + 0.71349)/2 · 800 = <span class="r">685.4</span></div>
+  </div>
+
+  <div class="box blue">
+    <span class="tag" style="color:var(--ink)">Neden ayrı bir bölme?</span> Perspektif = "uzaktaki küçük görünür" = uzaklığa <b>bölmek</b>.
+    Matris çarpımı sadece çarpıp toplayabilir, bölemez. O yüzden matris bölüneni (x<sub>clip</sub>) ve böleni (w) ayrı ayrı hazırlar,
+    bölmeyi GPU yapar. 4. satırın <span class="m">[0, 0, −1, 0]</span> olmasının sebebi bu: w'ya uzaklığı koyuyor.
+  </div>
+  <div class="box pencil">
+    <b>Sen dene:</b> aynı 4 adımı sarı küre <span class="m">(0, −59.5, 500)</span> ve göz B ile yap.
+    <span class="p" style="font-size:15px">(Cevap: x<sub>c</sub> = −100, y<sub>c</sub> = −59.5, z<sub>c</sub> = −1100 → clip (349.04, −398.88, 1084.37, 1100)
+    → NDC (0.31731, −0.36262, 0.98579) → piksel (843.1, 545.0))</span>
+  </div>
+  <div class="pno">10</div>
+</div>
+
+<!-- ======================= Kontrol ======================= -->
+<div class="page">
+  <h2>4) Kontrol: köşe gerçekten köşeye düşüyor mu?</h2>
+  <p><b>Dünya → kamera:</b> kamera dönmediği için sadece göze göre kaydır, <span class="m">z</span>'yi ters çevir (Unity kamera uzayı −z'ye bakar):</p>
+  <div class="eq">x<sub>c</sub> = x − e<sub>x</sub> &nbsp;&nbsp; y<sub>c</sub> = y − e<sub>y</sub> &nbsp;&nbsp; z<sub>c</sub> = −(z − e<sub>z</sub>)</div>
+
+  <h3>Sağ-üst köşe (143.25, 89.5, 0), göz B</h3>
+  <div class="steps">
+    <div>x<sub>c</sub> = 143.25 − 100 = 43.25 &nbsp;&nbsp; y<sub>c</sub> = 89.5 &nbsp;&nbsp; z<sub>c</sub> = −(0 + 600) = −600</div>
+    <div>x<sub>clip</sub> = 4.18848 · 43.25 + (−0.69808) · (−600) = 181.152 + 418.848 = 600</div>
+    <div>y<sub>clip</sub> = 6.70391 · 89.5 + 0 = 600</div>
+    <div>w = −z<sub>c</sub> = 600</div>
+    <div class="r">x<sub>ndc</sub> = 600/600 = 1, &nbsp; y<sub>ndc</sub> = 600/600 = 1 &nbsp;→ görüntünün sağ-üst köşesi ✓</div>
+  </div>
+  <div class="box">
+    Ekranın köşesi, göz nerede olursa olsun, <b>tam görüntünün köşesine</b> düşer.
+    Tünelin ön çerçevesinin kenarlara yapışık kalmasının sebebi bu.
+  </div>
+
+  <h3>Kırmızı küre (−80, −74.5, 100), göz B</h3>
+  <div class="steps">
+    <div>x<sub>c</sub> = −80 − 100 = −180 &nbsp;&nbsp; y<sub>c</sub> = −74.5 &nbsp;&nbsp; z<sub>c</sub> = −(100 + 600) = −700</div>
+    <div>x<sub>clip</sub> = 4.18848 · (−180) + (−0.69808) · (−700) = −753.927 + 488.656 = −265.271</div>
+    <div>y<sub>clip</sub> = 6.70391 · (−74.5) = −499.441 &nbsp;&nbsp; w = 700</div>
+    <div>x<sub>ndc</sub> = −265.271 / 700 = −0.37896 &nbsp;&nbsp; y<sub>ndc</sub> = −499.441 / 700 = −0.71349</div>
+    <div>1280×800 görüntüde piksel: <span class="c">(y aşağı doğru artar)</span></div>
+    <div class="r">p<sub>x</sub> = (x<sub>ndc</sub> + 1)/2 · 1280 = 397.5 &nbsp;&nbsp; p<sub>y</sub> = (1 − y<sub>ndc</sub>)/2 · 800 = 685.4</div>
+  </div>
+
+  <div class="box blue">
+    <span class="tag" style="color:var(--ink)">Neden çalışıyor?</span> Matris çarpımını sadeleştirince:
+    <div class="eq big">x<sub>ndc</sub> = <span class="fr"><span>2</span><span>W</span></span> · ( d · <span class="fr"><span>x<sub>c</sub></span><span>−z<sub>c</sub></span></span> + e<sub>x</sub> )</div>
+    Parantezin içi = gözden noktaya giden ışının <b>ekranı kestiği x</b>. Onu <span class="m">W/2</span>'ye bölünce −1…+1.
+    Yani NDC = <b>"bu nokta ekranın neresinde görünür"</b>. Pencerenin tanımı tam olarak bu.
+  </div>
+  <div class="pno">11</div>
+</div>
+
+<!-- ======================= SAYFA 7 ======================= -->
+<div class="page">
+  <h2>Bonus: paralaks sayılarla</h2>
+  <p>Göz A'dan B'ye (10 cm sağa) gidince, <b>ekranın üstünde</b> (render görüntüsünde) objeler ne kadar kayar? (1280 px genişlik)</p>
+  <div class="steps">
+    <div>Kırmızı (z = 100): p<sub>x</sub> 333.6 → 397.5 &nbsp; <span class="r">+64 px</span></div>
+    <div>Mavi (z = 2000): p<sub>x</sub> 722.5 → 1066.2 &nbsp; <span class="r">+344 px</span></div>
+  </div>
+  <div class="box pencil">
+    Ekranın yüzeyinde <b>uzak</b> obje gözle birlikte <b>daha çok</b> kayar (Ay'ın arabayla seni takip etmesi gibi),
+    ekran düzlemindeki obje (z = 0) hiç kaymaz. Kameranın gördüğü görüntüde ise yakın objeler daha çok kayıyor gibi görünür.
+    İkisi de doğru, sadece <b>referans</b> farklı (ekran mı, kamera mı).
+  </div>
+
+  <h2>Alıştırmalar</h2>
+  <p class="sub">Önce defterde kendin çöz, sonra son sayfadaki cevaplara bak. Her adımı yaz, hesap makinesi serbest.</p>
+  <ol>
+    <li><span class="m">e = (0, 50, −600)</span> için <span class="m">l, r, b, t</span>'yi bul. Piramit hangi yöne yamuk?</li>
+    <li><span class="m">e = (−80, 30, −400)</span> için <span class="m">l, r, b, t</span>'yi ve matrisin 4 önemli sayısını
+      (<span class="m">2n/(r−l), (r+l)/(r−l), 2n/(t−b), (t+b)/(t−b)</span>) bul.</li>
+    <li>Göz B ile sol-alt köşe <span class="m">(−143.25, −89.5, 0)</span>'ın NDC'sini bul. Ne çıkmalı?</li>
+    <li>Göz <span class="m">(−80, 30, −400)</span> ile sağ-alt köşe <span class="m">(143.25, −89.5, 0)</span>'ın NDC'sini bul.</li>
+    <li>Göz <span class="m">(0, 50, −600)</span> ile sarı küre <span class="m">(0, −59.5, 500)</span> görüntüde nereye düşer?
+      NDC ve 1280×800 pikseli bul.</li>
+    <li><span class="m">e = (100, 50, −400)</span> için matrisin 4 önemli sayısını <b>sadece kısayol formülleriyle</b> bul.</li>
+  </ol>
+
+  <div class="box blue">
+    <b>Unity'ye geçerken (kod sende):</b>
+    <ul>
+      <li>Her frame: göz <span class="m">e</span> → <span class="m">d, l, r, b, t</span> → <span class="m">P</span> → <span class="m">camera.projectionMatrix</span></li>
+      <li><span class="m">Matrix4x4</span>'te <span class="m">m&lt;satır&gt;&lt;sütun&gt;</span>: örneğin <span class="m">m02 = (r+l)/(r−l)</span>, <span class="m">m32 = −1</span></li>
+      <li>Kamera rotation <span class="m">(0, 0, 0)</span> kalır, sadece position = göz.</li>
+      <li>Test: göz nerede olursa olsun tünelin ön çerçevesi Game view kenarlarında kalmalı.</li>
+    </ul>
+  </div>
+  <div class="pno">12</div>
+</div>
+
+<!-- ======================= SAYFA 8 ======================= -->
+<div class="page">
+  <h2>Cevap anahtarı</h2>
+  <div class="ans">
+    <h3>1) e = (0, 50, −600)</h3>
+    <div class="steps">
+      <div>d = 600, n/d = 1/60</div>
+      <div>l = −2.38750 &nbsp; r = 2.38750 <span class="c">(x'te ortada → simetrik)</span></div>
+      <div>b = (−89.5 − 50)/60 = <span class="r">−2.32500</span> &nbsp; t = (89.5 − 50)/60 = <span class="r">0.65833</span></div>
+      <div>|b| &gt; t → <b>aşağı</b> yamuk: göz yukarıda, pencereden aşağıyı (zemini) daha çok görür.</div>
+    </div>
+
+    <h3>2) e = (−80, 30, −400)</h3>
+    <div class="steps">
+      <div>d = 400, n/d = 0.025</div>
+      <div>l = (−143.25 + 80) · 0.025 = −1.58125 &nbsp; r = (143.25 + 80) · 0.025 = 5.58125</div>
+      <div>b = (−89.5 − 30) · 0.025 = −2.98750 &nbsp; t = (89.5 − 30) · 0.025 = 1.48750</div>
+      <div>2n/(r−l) = 20/7.1625 = <span class="r">2.79232</span> &nbsp; (r+l)/(r−l) = 4/7.1625 = <span class="r">0.55846</span></div>
+      <div>2n/(t−b) = 20/4.475 = <span class="r">4.46927</span> &nbsp; (t+b)/(t−b) = −1.5/4.475 = <span class="r">−0.33520</span></div>
+    </div>
+
+    <h3>3) Göz B, sol-alt köşe</h3>
+    <div class="steps">
+      <div>x<sub>c</sub> = −243.25 &nbsp; y<sub>c</sub> = −89.5 &nbsp; z<sub>c</sub> = −600</div>
+      <div>x<sub>clip</sub> = 4.18848 · (−243.25) + (−0.69808)(−600) = −1018.848 + 418.848 = −600</div>
+      <div>y<sub>clip</sub> = 6.70391 · (−89.5) = −600 &nbsp; w = 600 → <span class="r">NDC (−1, −1)</span> ✓ sol-alt köşe</div>
+    </div>
+
+    <h3>4) Göz (−80, 30, −400), sağ-alt köşe</h3>
+    <div class="steps">
+      <div>x<sub>c</sub> = 223.25 &nbsp; y<sub>c</sub> = −119.5 &nbsp; z<sub>c</sub> = −400</div>
+      <div>x<sub>clip</sub> = 2.79232 · 223.25 + 0.55846 · (−400) = 623.385 − 223.385 = 400</div>
+      <div>y<sub>clip</sub> = 4.46927 · (−119.5) + (−0.33520)(−400) = −534.078 + 134.078 = −400</div>
+      <div>w = 400 → <span class="r">NDC (1, −1)</span> ✓ sağ-alt köşe</div>
+    </div>
+
+    <h3>5) Göz (0, 50, −600), sarı küre</h3>
+    <div class="steps">
+      <div>x<sub>c</sub> = 0 &nbsp; y<sub>c</sub> = −109.5 &nbsp; z<sub>c</sub> = −1100 &nbsp; (2n/(t−b) = 6.70391, (t+b)/(t−b) = −0.55866)</div>
+      <div>y<sub>clip</sub> = 6.70391 · (−109.5) + (−0.55866)(−1100) = −734.078 + 614.525 = −119.553</div>
+      <div>NDC = (0, −119.553/1100) = <span class="r">(0, −0.10868)</span> → piksel <span class="r">(640, 443.5)</span></div>
+    </div>
+
+    <h3>6) e = (100, 50, −400), kısayolla</h3>
+    <div class="steps">
+      <div>2d/W = 800/286.5 = <span class="r">2.79232</span> &nbsp; −2e<sub>x</sub>/W = −200/286.5 = <span class="r">−0.69808</span></div>
+      <div>2d/H = 800/179 = <span class="r">4.46927</span> &nbsp; −2e<sub>y</sub>/H = −100/179 = <span class="r">−0.55866</span></div>
+    </div>
+  </div>
+  <div class="pno">13</div>
+</div>
+
+</body>
+</html>
