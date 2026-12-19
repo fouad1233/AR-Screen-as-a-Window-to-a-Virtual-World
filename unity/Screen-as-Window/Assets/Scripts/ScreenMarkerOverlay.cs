@@ -107,6 +107,7 @@ public class ScreenMarkerOverlay : MonoBehaviour
 
     void OnGUI()
     {
+        GUI.depth = -10;  // on top of the composite video (Compositor, depth 10), or tracking loses them
         if (!show || textures == null) return;
         float pxPerMm = Screen.width / screenWidthMm;
         Vector2[] topLefts = MarkerTopLefts();

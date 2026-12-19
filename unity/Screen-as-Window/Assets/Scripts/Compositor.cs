@@ -73,8 +73,8 @@ public class Compositor : MonoBehaviour
 
     void OnGUI()
     {
+        GUI.depth = 10;  // behind the markers (-10); set on every event, Unity sorts scripts by it
         if (!composite || cameraFrame == null || Event.current.type != EventType.Repaint) return;
-        GUI.depth = 10;  // behind the markers and the status text (depth 0)
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.blackTexture);
         // Camera video letterboxed into the screen.
         float scale = Mathf.Min((float)Screen.width / cameraFrame.width, (float)Screen.height / cameraFrame.height);
