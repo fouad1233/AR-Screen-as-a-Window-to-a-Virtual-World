@@ -1,3 +1,6 @@
 .venv/
 build/
 recordings/
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out

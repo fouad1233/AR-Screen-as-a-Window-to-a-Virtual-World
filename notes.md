@@ -239,3 +239,9 @@ screen corner = outer corner of the white quiet-zone tile at a corner marker, fo
 (Otsu threshold, extreme bright pixel along the outward diagonal); compared with the projected
 virtual screen corner. 8 corners: mean 1.80 px, rms 1.94, max 3.00 (one corner outside the image
 dropped). Marker corner rms per snapshot 1.1-2.0 px.
+
+# 15- Report draft
+
+docs/report/report.tex (IEEEtran conference, 5 pages) -> report.pdf. Build (BasicTeX + user-mode ieeetran):
+  cd docs/report && pdflatex report.tex && pdflatex report.tex
+Red values (\tbd) = fill in after the final ChArUco calibration (Table II) and the student number.

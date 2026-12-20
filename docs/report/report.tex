@@ -1,0 +1,547 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\renewcommand{\ttdefault}{cmtt} % BasicTeX has no Courier (pcr)
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+% Values that change after the final ChArUco calibration are marked like this.
+\newcommand{\tbd}[1]{\textcolor{red}{#1}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\T}{^{\mathsf{T}}}
+
+\begin{document}
+
+\title{Screen as a Window to a Virtual World:\\ Camera-Tracked Fish-Tank VR with Off-Axis Rendering and Compositing}
+
+\author{\IEEEauthorblockN{Fouad Aladhami \quad Student No.\ \tbd{XXXXXXXXX}}
+\IEEEauthorblockA{CSE462/562 Augmented Reality, Fall 2026 --- Term Project\\
+Department of Computer Engineering}}
+
+\maketitle
+
+\begin{abstract}
+We turn a laptop screen into a window onto a 3D virtual world. A hand-held phone camera plays the
+viewer's eye. In every frame, eight ArUco markers drawn on the screen give the camera pose by
+Perspective-n-Point; the camera centre in window coordinates drives an off-axis (asymmetric
+frustum) projection that we build by hand in Unity. The rendered window image is either shown on the
+monitor itself (true fish-tank mode, so the raw camera video already looks right) or warped by a
+homography onto the screen quadrilateral in the camera image and blended into the live video. A
+constant-velocity Kalman filter stabilises the eye position. With the interim calibration the
+system runs at the camera's 30\,fps with 10--12\,ms processing per frame; the projected virtual
+screen corners lie 1.9\,px (RMS) from the true corners, the eye jitter is below 0.3\,mm, and the
+end-to-end latency is 155\,ms, dominated by the phone-to-computer video link.
+\end{abstract}
+
+\begin{IEEEkeywords}
+fish-tank virtual reality, off-axis projection, ArUco, PnP, Kalman filter, homography, Unity, OpenCV
+\end{IEEEkeywords}
+
+%==============================================================================
+\section{Introduction}
+Through a real window, near objects shift a lot when the head moves and distant ones barely move
+(motion parallax), and moving sideways reveals what the frame hid. Fish-tank VR~\cite{ware93}
+reproduces this on a monitor by rendering the scene from the tracked head position with a projection
+whose image plane is the physical screen. In this project the tracked ``head'' is a camera, and the
+camera's own video is the output: outside the monitor it shows the real room, inside it the virtual
+world, drawn so that it is geometrically consistent with the camera position.
+
+We implemented all six required stages (calibration, window model, monitor detection and pose, eye
+position, off-axis rendering, compositing), temporal filtering, the calibration scene and our own
+virtual world, plus two extensions: the true fish-tank mode and a phone camera. This report
+describes the design (Sec.~\ref{sec:system}), the frames (Sec.~\ref{sec:frames}), every stage with
+its mathematics (Secs.~\ref{sec:calib}--\ref{sec:world}), the problems we met and fixed
+(Sec.~\ref{sec:lessons}), the evaluation (Sec.~\ref{sec:eval}) and the limitations
+(Sec.~\ref{sec:limits}).
+
+%==============================================================================
+\section{System Overview}\label{sec:system}
+
+\textbf{Hardware.} MacBook Air M1 (13.3'' screen, $2560\times1600$\,px, visible area
+$286.5\times179$\,mm), an Android phone as camera, connected over USB with our PhoneCam app, which
+publishes the picture as the \emph{OBS Virtual Camera} ($1920\times1080$, landscape, focus fixed at
+50\,cm, stabilisation off).
+
+\textbf{Software.} Unity~6 (URP) for rendering and application logic (C\#), OpenCV~4.12 for
+vision. The OpenCV-for-Unity asset could not be obtained, so we wrote our own native binding: a
+small C/Objective-C++ library (\texttt{arucobridge.dylib}, OpenCV linked statically) with seven
+\texttt{extern "C"} functions (marker detection, \texttt{solvePnP}, \texttt{projectPoints},
+\texttt{Rodrigues}, \texttt{findHomography}, AVFoundation camera capture on a background thread),
+called from C\# through \texttt{DllImport}. The off-axis matrix is computed in our own code; no
+head-tracking package is used.
+
+Fig.~\ref{fig:arch} shows the per-frame pipeline. Calibration and the window model are offline;
+everything else runs for every camera frame.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3.2mm,
+  blk/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum width=31mm, minimum height=6mm, fill=#1},
+  blk/.default=white,
+  ar/.style={-{Latex[length=1.6mm]}, thick},
+  lab/.style={font=\tiny, align=left, text=black!70}]
+\node[blk=blue!8] (cam) {Phone camera $\to$ PhoneCam $\to$\\ OBS Virtual Camera (1080p, 30\,fps)};
+\node[blk=blue!8, below=of cam] (cap) {Capture thread (AVFoundation)\\ latest RGBA frame};
+\node[blk=orange!12, below=of cap] (det) {ArUco detection, sub-pixel corners\\ IDs 10--17, largest per ID};
+\node[blk=orange!12, below=of det] (pnp) {PnP (SQPnP) on 32 corners $\to R,\vect t$};
+\node[blk=orange!12, below=of pnp] (chk) {Checks: reprojection RMS, $e_z>0$\\ eye $\vect e_W=-R\T\vect t$};
+\node[blk=orange!12, below=of chk] (kf) {Kalman filter (const.\ velocity)};
+\node[blk=green!12, below=of kf] (off) {Off-axis projection $P(\vect e)$\\ render window image};
+\node[blk=green!12, below left=4mm and -13mm of off, minimum width=27mm] (fish) {Fish-tank mode:\\ show on monitor};
+\node[blk=green!12, below right=4mm and -13mm of off, minimum width=27mm] (comp) {Composite: homography\\ warp + blend};
+\node[blk=gray!12, left=5mm of det, minimum width=15mm, yshift=-2mm] (calib) {Offline:\\ ChArUco\\ calibration\\ $K$, $\vect d$};
+\node[blk=gray!12, left=5mm of chk, minimum width=15mm, yshift=2mm] (win) {Offline:\\ window\\ model +\\ marker\\ layout in W};
+\draw[ar] (cam) -- (cap); \draw[ar] (cap) -- (det); \draw[ar] (det) -- (pnp); \draw[ar] (pnp) -- (chk);
+\draw[ar] (chk) -- (kf); \draw[ar] (kf) -- (off); \draw[ar] (off) -- (fish); \draw[ar] (off) -- (comp);
+\draw[ar] (calib.east) -- ++(2mm,0) |- (pnp.west);
+\draw[ar] (win.east) -- ++(2mm,0) |- (pnp.west);
+\draw[ar, dashed] (chk.east) -- ++(3mm,0) |- node[lab, pos=0.25, right] {raw\\ pose} (comp.north east);
+\end{tikzpicture}
+\caption{System architecture. Blue: video input; orange: tracking (C++ plugin + C\#); green: rendering
+(Unity); grey: offline. In fish-tank mode the camera films the screen, which shows the markers and the render, closing the loop.}
+\label{fig:arch}
+\end{figure}
+
+%==============================================================================
+\section{Coordinate Frames and Window Model}\label{sec:frames}
+
+All lengths are in millimetres everywhere (board, screen, scene; 1 Unity unit = 1\,mm). Table~\ref{tab:frames}
+lists the three frames of the assignment.
+
+\begin{table}[h]
+\centering
+\caption{Coordinate frames (all in mm)}
+\label{tab:frames}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Frame & Origin & Axes \\
+\midrule
+Camera C & optical centre & $x$ right, $y$ down, $z$ forward (OpenCV)\\
+Window W & screen centre & $x$ right, $y$ up, $z$ towards the viewer\\
+Virtual V & $=$ origin of W & $x_V=x_W,\ y_V=y_W,\ z_V=-z_W$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Window model.} The screen spans $W=286.5$\,mm by $H=179$\,mm, so the corners in W are
+\begin{equation}
+\begin{aligned}
+\vect c_1 &= (-143.25,\ 89.5,\ 0), & \vect c_2 &= (143.25,\ 89.5,\ 0),\\
+\vect c_3 &= (143.25,\ -89.5,\ 0), & \vect c_4 &= (-143.25,\ -89.5,\ 0),
+\end{aligned}
+\end{equation}
+i.e.\ $(\pm W/2,\pm H/2,0)$, numbered clockwise from the top left.
+The window is the visible application area, so we define its height from the rendered view,
+$H = W\cdot h_{px}/w_{px}$ (179.06\,mm for the fullscreen app); Sec.~\ref{sec:lessons} explains why.
+
+\textbf{Virtual frame.} Unity is left-handed, so V is W with $z$ mirrored: the world behind the screen
+($z_W<0$) has $z_V>0$. V is rigidly attached to W, so the world would move with the monitor.
+
+%==============================================================================
+\section{Camera Calibration}\label{sec:calib}
+
+We use a printed ChArUco board ($11\times8$ squares of 50\,mm, 30\,mm DICT\_4X4\_50 markers) and our
+script \texttt{calibrate\_charuco.py}. Views are captured automatically when the detected corners are
+still ($<2$\,px motion, no blur) and new (mean distance $>50$\,px to all earlier views); the live RMS
+is shown, and saving requires at least 12 views. Calibration is done with exactly the demo settings
+(same app, resolution, fixed focus), because focus and zoom change $K$.
+
+The pinhole model with radial--tangential distortion maps a point $\vect X_C=(X,Y,Z)\T$ to
+\begin{gather}
+x=\tfrac{X}{Z},\ y=\tfrac{Y}{Z},\ r^2=x^2+y^2,\\
+\begin{aligned}
+x_d &= x(1+k_1r^2+k_2r^4+k_3r^6) + 2p_1xy + p_2(r^2+2x^2),\\
+y_d &= y(1+k_1r^2+k_2r^4+k_3r^6) + p_1(r^2+2y^2) + 2p_2xy,
+\end{aligned}\\
+\begin{pmatrix}u\\v\\1\end{pmatrix} = K\begin{pmatrix}x_d\\y_d\\1\end{pmatrix},\qquad
+K=\begin{pmatrix}f_x&0&c_x\\0&f_y&c_y\\0&0&1\end{pmatrix}.
+\end{gather}
+\texttt{calibrateCamera} (Zhang's method~\cite{zhang00}) minimises the RMS reprojection error over all
+board corners and views.
+
+\textbf{Results.} The first calibration (13 views, all parameters free) reached RMS 0.38\,px but
+$f_x$ and $f_y$ came out 2.3\,\% apart and $k_3=0.13$. On real screen snapshots this model gave
+8--9\,px marker reprojection error, while square pixels without distortion gave 1.3\,px: with few
+views the free model had overfit (Sec.~\ref{sec:lessons}). The script now fixes the aspect ratio
+($f_x=f_y$) and $k_3=0$. The results in this report use the interim model of Table~\ref{tab:calib};
+the final calibration with more, strongly tilted views will replace it.
+
+\begin{table}[h]
+\centering
+\caption{Intrinsics ($1920\times1080$)}
+\label{tab:calib}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccl@{}}
+\toprule
+ & free fit (13 views) & interim (used) & final \\
+\midrule
+$f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & \tbd{--} \\
+$c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & \tbd{--} \\
+$k_1,k_2,k_3$ & 0.100, $-$0.287, 0.129 & 0, 0, 0 & \tbd{--} \\
+$p_1,p_2$ & $-$0.005, 0.004 & 0, 0 & \tbd{--} \\
+RMS (board) & 0.38\,px & -- & \tbd{--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==============================================================================
+\section{Monitor Detection and Pose}\label{sec:pose}
+
+\textbf{Markers.} The application draws eight 30\,mm ArUco markers (DICT\_4X4\_50, IDs 10--17)
+over the render, at the four corners and four edge midpoints of the screen, each on a white
+quiet-zone tile of 4\,mm whose outer edge touches the screen edge (Fig.~\ref{fig:views}). With
+$q=4$, $m=30$ and $w=W/2$, $h=H/2$, the top-left corners of the black squares are at
+$x\in\{-w+q,\,-m/2,\,w-q-m\}$, $y\in\{h-q,\,m/2,\,-h+q+m\}$, and the four corners of each marker
+in W follow by adding $m$. Markers are drawn at $\text{pxPerMm}=w_{px}/W$, so their physical size
+is exact. A printed paper frame (IDs 0--7) is also supported for screens that cannot show markers.
+
+\textbf{Detection.} OpenCV's \texttt{ArucoDetector} with sub-pixel corner refinement returns the four
+corners of each visible marker. When the camera films its own composited output, smaller nested
+copies of the markers appear; we keep the largest detection of each ID (shoelace area). At least
+two markers (8 points) are required.
+
+\textbf{Pose.} Each detected corner $\vect u_i$ is paired with its model point $\vect X_i$ (in W,
+$z=0$). PnP finds the rigid transform W$\to$C,
+\begin{equation}
+\vect X_C = R\,\vect X_W + \vect t,\qquad
+\min_{R,\vect t}\sum_i \big\|\vect u_i - \pi(K,\vect d;\,R\vect X_i+\vect t)\big\|^2 ,
+\end{equation}
+where $\pi$ is the projection of Sec.~\ref{sec:calib}; OpenCV undistorts the corners
+before solving, not the whole image. We use SQPnP~\cite{sqpnp}, which is globally optimal: IPPE, the
+planar solver, picked the wrong branch of the planar two-fold ambiguity and was 20\,mm off when
+looking straight at the screen.
+
+\textbf{Eye position.} The camera centre is the point with $\vect X_C=\vect 0$:
+\begin{equation}
+\vect e_W = -R\T\vect t .
+\end{equation}
+A pose is rejected if $e_z\le 0$ (eye behind the screen, the wrong ambiguity branch) or if the
+reprojection RMS of its corners exceeds a threshold:
+\begin{equation}
+\varepsilon = \sqrt{\tfrac1N\sum_i\big\|\vect u_i-\pi(R\vect X_i+\vect t)\big\|^2}.
+\end{equation}
+The Unity camera is then placed at $(e_x, e_y, -e_z)$ in V. Its orientation is never changed: the
+image on a window depends only on the eye position, not on where the eye looks.
+
+%==============================================================================
+\section{Off-Axis Projection}\label{sec:offaxis}
+
+A symmetric perspective camera assumes the eye is on the axis through the image centre. For a window
+this holds only when the eye is exactly in front of the screen centre. In general the image plane
+is the fixed screen rectangle and the eye is anywhere in front of it, so the viewing frustum is
+asymmetric (Fig.~\ref{fig:frustum})~\cite{kooima}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.85, font=\scriptsize, >={Latex[length=1.6mm]}]
+  % screen at z=0 (horizontal line), virtual world below, viewer above
+  \fill[blue!5] (-2.4,0) -- (2.4,0) -- (2.4,-2.2) -- (-2.4,-2.2) -- cycle;
+  \node[blue!60!black, align=center] at (1.75,-1.95) {virtual world\\ ($z_W<0$)};
+  \draw[very thick] (-1.6,0) -- (1.6,0) node[right] {screen ($z_W=0$)};
+  \node[below] at (-1.6,0) {$-\frac W2$}; \node[below] at (1.6,0) {$\frac W2$};
+  \coordinate (E) at (0.9,2.4);
+  \fill (E) circle (1.6pt) node[above right] {eye $\vect e=(e_x,e_z)$};
+  % frustum through the screen edges, extended behind
+  \draw[gray] (E) -- ($(E)!1.9!(-1.6,0)$); \draw[gray] (E) -- ($(E)!1.9!(1.6,0)$);
+  % near plane
+  \draw[thick, red!70!black] ($(E)+(-0.94,-0.9)$) -- ($(E)+(0.26,-0.9)$);
+  \node[red!70!black, left] at ($(E)+(-0.94,-0.9)$) {$l$};
+  \node[red!70!black, right] at ($(E)+(0.26,-0.9)$) {$r$};
+  \draw[<->] ($(E)+(0.55,0)$) -- node[right] {$n$} ($(E)+(0.55,-0.9)$);
+  \draw[<->] (2.05,2.4) -- node[right] {$d=e_z$} (2.05,0);
+  \draw[dashed] (E) -- (0.9,0);
+  % axes
+  \draw[->] (-2.3,1.6) -- (-1.7,1.6) node[right] {$x_W$};
+  \draw[->] (-2.3,1.6) -- (-2.3,2.2) node[above] {$z_W$};
+  % object behind the screen
+  \fill[orange] (-0.6,-1.3) circle (2.5pt);
+  \draw[orange, dashed] (E) -- (-0.6,-1.3);
+\end{tikzpicture}
+\caption{Top view of the window. The frustum from the eye through the screen edges is asymmetric;
+on the near plane (distance $n$) its edges are at $l$ and $r$.}
+\label{fig:frustum}
+\end{figure}
+
+\textbf{Frustum bounds.} The camera looks along $-z_W$, perpendicular to the screen, at distance
+$d=e_z$. By similar triangles the screen edges intersect the near plane at
+\begin{equation}
+\begin{aligned}
+l &= \left(-\tfrac W2 - e_x\right)\frac nd, & r &= \left(\tfrac W2 - e_x\right)\frac nd,\\
+b &= \left(-\tfrac H2 - e_y\right)\frac nd, & t &= \left(\tfrac H2 - e_y\right)\frac nd .
+\end{aligned}\label{eq:lrbt}
+\end{equation}
+
+\textbf{Projection matrix.} With these bounds the perspective matrix (OpenGL convention, camera space
+looking down $-z$, which Unity's view matrix produces) is
+\begin{equation}
+P=\begin{pmatrix}
+\frac{2n}{r-l} & 0 & \frac{r+l}{r-l} & 0\\[2pt]
+0 & \frac{2n}{t-b} & \frac{t+b}{t-b} & 0\\[2pt]
+0 & 0 & -\frac{f+n}{f-n} & -\frac{2fn}{f-n}\\[2pt]
+0 & 0 & -1 & 0
+\end{pmatrix}.
+\label{eq:P}
+\end{equation}
+The off-diagonal terms $\frac{r+l}{r-l}$ and $\frac{t+b}{t-b}$ shear the frustum; for a centred eye
+they vanish and $P$ is the usual symmetric matrix. Our \texttt{OffAxisProjection.cs} evaluates
+(\ref{eq:lrbt}) and (\ref{eq:P}) in \texttt{LateUpdate} every frame and assigns
+\texttt{Camera.projectionMatrix}; $n=10$\,mm and $f=5000$\,mm.
+
+\textbf{The screen edges stay glued.} Take a point $(x,y,0)$ on the screen. In camera space it is at
+$x_c=x-e_x$, $z_c=-d$, so $w=d$ and, using (\ref{eq:lrbt}),
+\begin{equation}
+\begin{aligned}
+x_{ndc}&=\frac{1}{d}\left(\frac{2n\,(x-e_x)}{r-l}-\frac{(r+l)\,d}{r-l}\right)\\
+&=\frac{2(x-e_x)+2e_x}{W}=\frac{2x}{W}.
+\end{aligned}
+\end{equation}
+Likewise $y_{ndc}=2y/H$. The screen plane always maps to the full viewport, independent of the eye:
+the tunnel's front ring (drawn at $z=0$) coincides with the bezel from every viewpoint, which is
+exactly the consistency check of the assignment.
+
+\textbf{Parallax.} A point at depth $D$ behind the screen (lateral position $p_x$) is seen where the
+ray from the eye crosses the screen,
+\begin{equation}
+s_x = e_x\frac{D}{d+D} + p_x\frac{d}{d+D}
+\;\Rightarrow\; \Delta s_x = \Delta e_x\,\frac{D}{d+D}.
+\end{equation}
+Points on the screen ($D=0$) stay still, far points ($D\to\infty$) move with the eye, near points
+move a little, and points in front of the screen ($D<0$) move against the eye. We verified this
+behaviour with the depth spheres of the calibration scene.
+
+%==============================================================================
+\section{Temporal Filtering}\label{sec:kalman}
+
+Each axis of $\vect e_W$ is filtered by a constant-velocity Kalman filter~\cite{kalman60} with state
+$\vect s=(p,\dot p)\T$ and the real time step $\Delta t$ between camera frames:
+\begin{gather}
+F=\begin{pmatrix}1&\Delta t\\0&1\end{pmatrix},\quad
+Q=\sigma_a^2\begin{pmatrix}\Delta t^4/4&\Delta t^3/2\\ \Delta t^3/2&\Delta t^2\end{pmatrix},\\
+H=\begin{pmatrix}1&0\end{pmatrix},\qquad R_m=\sigma_m^2,\\
+\hat{\vect s}^-=F\hat{\vect s},\qquad P^-=FPF\T+Q,\\
+\nu=z-H\hat{\vect s}^-,\quad S=HP^-H\T+R_m,\quad \vect k=P^-H\T/S,\\
+\hat{\vect s}=\hat{\vect s}^-+\vect k\,\nu,\qquad P=(I-\vect kH)P^-.
+\end{gather}
+$\sigma_a=1000$\,mm/s$^2$ is the expected hand acceleration and $\sigma_m=(3,3,8)$\,mm the
+measurement noise (depth is the least accurate axis of PnP). The filter restarts after a 0.5\,s
+tracking gap. We also implemented an innovation gate, $d^2=\sum_{axes}\nu^2/S$, compared with a
+$\chi^2_3$ threshold, to drop single-frame outliers. With the guessed $\sigma_m$ it rejected good
+measurements and caused restarts, so it is disabled; the reprojection check already removes bad poses.
+
+\textbf{Justification.} A constant-velocity model has no steady-state lag for uniform motion,
+unlike exponential smoothing, which matters because the video link already adds 155\,ms of latency
+(Sec.~\ref{sec:eval}). The measured noise is small (0.1--0.2\,mm per axis), so we keep a high gain:
+the filter removes 20--30\,\% of the frame-to-frame steps while adding almost no lag. The filter was
+also verified offline (\texttt{KalmanFilterCheck.cs}, synthetic data): still jitter
+8.9$\to$4.4\,mm, lag 5.5\,mm at 200\,mm/s, a real 200\,mm jump followed within 10 frames.
+
+%==============================================================================
+\section{Compositing}\label{sec:comp}
+
+In composite mode (key C) the output is the camera video with the screen region replaced by the
+rendered window image, as if the monitor were a hole in the wall.
+\begin{enumerate}
+\item The eye camera renders with $P(\hat{\vect e})$ into a render texture of the window's aspect.
+\item The four screen corners $\vect c_k$ are projected into the camera image with the \emph{raw}
+pose of the current frame, $\vect u_k=\pi(R\vect c_k+\vect t)$, so the quad follows the image without
+filter lag.
+\item A homography maps camera pixels to window texture coordinates; four correspondences
+$\vect u_k\leftrightarrow\vect w_k\in\{(0,1),(1,1),(1,0),(0,0)\}$ determine it (DLT,
+\texttt{findHomography})~\cite{hartley}:
+\begin{equation}
+\lambda\begin{pmatrix}w_x\\w_y\\1\end{pmatrix}=\mathcal H\begin{pmatrix}u\\v\\1\end{pmatrix},
+\quad \mathcal H\in\mathbb R^{3\times3},\ 8\ \text{DoF}.
+\end{equation}
+\item A fragment shader runs over the output (camera) image. Per pixel it computes
+$\vect w=\mathcal H(u,v,1)\T/\lambda$; inside $[0,1]^2$ it samples the window image, outside the
+camera frame. The blend weight $\alpha=\mathrm{sat}\big(\min(w_x,w_y,1-w_x,1-w_y)/\phi\big)$ gives
+a soft edge of width $\phi=0.004$. Inverse mapping leaves no holes.
+\end{enumerate}
+If the pose is lost for more than 0.3\,s, the raw video is shown. The markers stay drawn on the
+monitor, so tracking continues while the composite is displayed; the warp then covers them in the output.
+
+\textbf{True fish-tank mode (bonus).} In the default mode the off-axis render is shown on the monitor
+itself, driven by the tracked camera, with the markers drawn on top. The raw camera video then
+already shows the correct window view with no compositing (Fig.~\ref{fig:views}).
+
+%==============================================================================
+\section{Virtual Worlds}\label{sec:world}
+
+\textbf{Calibration scene.} A wireframe tunnel of six rings of 2\,mm bars at $z_V=0,200,\dots,1000$
+whose front ring coincides with the screen edges, four longitudinal edges, a ground grid of
+100\,mm cells from 0 to 3\,m just below the bottom edge, and spheres at 10\,cm (red, 30\,mm),
+50\,cm (yellow, 60\,mm) and 2\,m (blue, 200\,mm) behind the screen. All materials are unlit.
+
+\textbf{Aquarium (own world, key Tab).} A 900\,mm deep tank whose sand floor, side walls and back
+wall start exactly at the screen edges, so the glass is the screen. Six fish swim on loops at
+depths 0--800\,mm; the two front ones leave the tank through the glass ($z_W>0$), inside the
+frustum. Rocks (60--820\,mm), swaying plants and bubble columns at three depths give strong parallax
+cues, and colours fade towards the water colour with depth as a depth cue.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.325\textwidth]{figs/view_203340.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/view_203351.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/view_203354.jpg}
+\caption{Raw frames of the tracked camera in true fish-tank mode (calibration scene), from a strong
+left angle (eye $x=-206$\,mm), from above, and from the right. The front ring of the tunnel stays on
+the bezel; the red (10\,cm), yellow (50\,cm) and blue (2\,m) spheres show different parallax. The
+eight markers with their white quiet zones are drawn on the screen.}
+\label{fig:views}
+\end{figure*}
+
+%==============================================================================
+\section{Implementation Problems and Fixes}\label{sec:lessons}
+We document the problems in the order we met them, since each one changed the design.
+\begin{enumerate}
+\item \textbf{OpenCV binding.} The trial of OpenCV for Unity could not be downloaded, so we built
+OpenCV~4.12 statically with only the needed modules and wrote a thin C interface. A Python test
+renders the markers from known eyes and checks the plugin (eye error 0.3--2.5\,mm).
+\item \textbf{Camera access.} Unity's \texttt{WebCamTexture} received no frames from the virtual
+camera, so capture moved into the plugin (AVFoundation via OpenCV, background thread). macOS denies
+the camera to an Editor launched from Unity Hub; the build adds \texttt{NSCameraUsageDescription}.
+\item \textbf{Planar ambiguity.} IPPE flipped between the two planar solutions near frontal views;
+SQPnP plus the $e_z>0$ check fixed it.
+\item \textbf{Window height.} The reprojection check first rejected every pose (13.8\,px). macOS kept
+the Editor's fullscreen view below the menu bar ($1440\times870$\,pt instead of $\times900$), so the
+markers were squeezed vertically by 3.4\,\% and no rigid pose could fit. The window height is now
+derived from the view's aspect ratio in both the markers and the projection, and the demo runs as a
+true fullscreen build.
+\item \textbf{Calibration overfit.} The composite quad came out short at the top and bottom. Snapshot
+analysis (Table~\ref{tab:overfit}) traced it to the free $f_x\ne f_y$ of the first calibration.
+\item \textbf{Innovation gate.} With a guessed $\sigma_m$ it rejected good data (see Sec.~\ref{sec:kalman}).
+\item \textbf{Video feedback.} When the composite is shown on the monitor, the camera sees nested
+copies of the markers; keeping the largest detection per ID solved it, and the markers are drawn
+above the video so tracking never loses them.
+\end{enumerate}
+
+\begin{table}[h]
+\centering
+\caption{Marker reprojection RMS on three real snapshots for different intrinsics}
+\label{tab:overfit}
+\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+Intrinsics & RMS (px) \\
+\midrule
+free fit: $f_x\ne f_y$ + distortion & 7.9--9.5\\
+same $K$, no distortion & 4.8--5.1\\
+$f_x=f_y$, no distortion & 1.3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==============================================================================
+\section{Evaluation}\label{sec:eval}
+All measurements use the fullscreen build on the M1 with the interim calibration of
+Table~\ref{tab:calib}; they will be repeated after the final calibration.
+
+\textbf{Screen-corner reprojection error.} As required, we project the virtual screen corners
+$(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
+true screen corner is the outer corner of the white quiet-zone tile at a corner marker (the tile
+touches the screen edge); we find it in the image by Otsu thresholding a patch and taking the
+extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over six snapshots with
+strong side angles (eye $x$ from $-206$ to $+122$\,mm), the eight measurable corners give
+\textbf{mean 1.80\,px, RMS 1.94\,px, maximum 3.0\,px} in the $1920\times1080$ image. The marker
+corners themselves are fitted with 1.1--2.0\,px RMS.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/corners.jpg}
+\caption{Screen-corner check, zoomed: green = detected tile corner (true screen corner), red =
+projected virtual screen corner. The third crop lies at the image border and was excluded.}
+\label{fig:corners}
+\end{figure}
+
+\textbf{Jitter.} Three 8--11\,s recordings with the phone held by hand (no tripod was available) at
+eye distances of 16--26\,cm. To separate tracking noise from the slow drift of the hand, jitter is
+the RMS deviation from a 0.5\,s centred moving average; hand tremor remains, so the values are an
+upper bound on the tracking noise. The frame-to-frame step is the RMS change between consecutive
+frames.
+
+\begin{table}[h]
+\centering
+\caption{Eye jitter and processing time (hand-held, 30\,fps)}
+\label{tab:jitter}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\multirow{2}{*}{$e_z$ (mm)} & marker & jitter raw$\to$filt. & step raw$\to$filt. & proc.\ (ms)\\
+ & RMS (px) & (mm, 3D RMS) & (mm) & median / p95\\
+\midrule
+159 & 1.99 & 0.21 $\to$ 0.22 & 0.15 $\to$ 0.12 & 10.2 / 10.7\\
+210 & 1.32 & 0.19 $\to$ 0.18 & 0.17 $\to$ 0.13 & 11.9 / 12.4\\
+262 & 1.55 & 0.25 $\to$ 0.22 & 0.26 $\to$ 0.18 & 11.4 / 12.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Raw tracking noise is already about 0.1\,mm per axis; a screen pixel is 0.11\,mm, and by the
+parallax formula an eye shift moves a far object on the screen by at most the same amount, so
+the remaining jitter is about one pixel at most and not visible. The filter cuts the frame-to-frame steps by
+20--30\,\%.
+
+\textbf{Frame rate.} The camera delivers 30\,fps and every frame was tracked (no rejected poses in
+the recordings). Detection, PnP, the reprojection check and the filter take 10--12\,ms per frame on
+the M1, well within the 33\,ms budget; rendering runs at about 390\,fps (no vsync).
+
+\textbf{Latency.} Key L flashes the screen white ten times; the latency is the time from the flash
+to the first camera frame whose mean brightness rises. Two runs (20 flashes) gave \textbf{mean
+155\,ms, median 159\,ms, range 130--178\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
+link and frame read; rendering the response adds one display refresh (about 17\,ms).
+
+%==============================================================================
+\section{Limitations and Future Work}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Latency.} 155\,ms is dominated by the phone video link and is visible during fast
+motion. A wired webcam would cut it; the Kalman filter could also predict the eye ahead by the
+measured latency.
+\item \textbf{Calibration.} The reported numbers use an interim model (no distortion); a final
+ChArUco calibration with more tilted views will replace it.
+\item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings at
+larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
+\item \textbf{Markers.} The on-screen markers cover part of the window; a marker-less screen
+detector would remove them. Tracking needs at least two visible markers.
+\item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends
+them slightly near the image border. Real objects in front of the screen do not occlude the
+virtual world.
+\end{itemize}
+
+%==============================================================================
+\section{Conclusion}
+The system turns a laptop screen into a geometrically correct window: the projected screen corners
+match the real ones within 2\,px, the tunnel stays glued to the bezel from strong side angles, and
+near and far objects show the predicted parallax, at the camera's full 30\,fps. It works both as a
+true fish-tank display and as a compositing AR pipeline. Source code, build instructions and
+measurement scripts are in the project repository (README).
+
+\begin{thebibliography}{9}
+\bibitem{ware93} C.~Ware, K.~Arthur, and K.~S.~Booth, ``Fish tank virtual reality,'' in
+\emph{Proc.\ INTERCHI}, 1993, pp.~37--42.
+\bibitem{hartley} R.~Hartley and A.~Zisserman, \emph{Multiple View Geometry in Computer Vision},
+2nd~ed.\ Cambridge Univ.\ Press, 2004.
+\bibitem{kooima} R.~Kooima, ``Generalized perspective projection,'' Tech.\ Rep., Louisiana State
+Univ., 2008.
+\bibitem{zhang00} Z.~Zhang, ``A flexible new technique for camera calibration,'' \emph{IEEE
+Trans.\ Pattern Anal.\ Mach.\ Intell.}, vol.~22, no.~11, pp.~1330--1334, 2000.
+\bibitem{aruco} S.~Garrido-Jurado, R.~Mu\~noz-Salinas, F.~J.~Madrid-Cuevas, and M.~J.~Mar\'in-Jim\'enez,
+``Automatic generation and detection of highly reliable fiducial markers under occlusion,''
+\emph{Pattern Recognit.}, vol.~47, no.~6, pp.~2280--2292, 2014.
+\bibitem{sqpnp} G.~Terzakis and M.~Lourakis, ``A consistently fast and globally optimal solution to
+the perspective-n-point problem,'' in \emph{Proc.\ ECCV}, 2020, pp.~478--494.
+\bibitem{kalman60} R.~E.~Kalman, ``A new approach to linear filtering and prediction problems,''
+\emph{J.\ Basic Eng.}, vol.~82, no.~1, pp.~35--45, 1960.
+\bibitem{opencv} G.~Bradski, ``The OpenCV library,'' \emph{Dr.\ Dobb's J.\ Softw.\ Tools}, 2000.
+\end{thebibliography}
+
+\end{document}
