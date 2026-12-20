@@ -218,3 +218,24 @@ Tab switches it with the "Calibration" root (tunnel, grid, depth spheres).
 - Rocks (60-820 mm), swaying plants (120-800 mm), bubble columns (60, 300, 600 mm).
 - Colours fade to the water colour with depth (hand-made fog: URP strips fog variants in builds).
 - Materials copied from the primitive's default material (URP Lit), so nothing depends on Shader.Find.
+
+# 14- Measurements (2026-12-20, fullscreen app, interim calibration fx = fy = 752.7, no distortion)
+
+Latency (L, 2 runs x 10 flashes): mean 155 ms, median 159, min 130, max 178, std 15.
+= screen flash -> camera frame read (display + exposure + PhoneCam/OBS + USB). Dominated by the
+phone pipeline; rendering the frame adds one more refresh (~17 ms).
+
+Tracking recordings (R, phone hand-held: no tripod), 30 fps camera, every frame accepted:
+| eye z  | marker reproj | proc ms (median/p95) | jitter raw -> filtered (3D rms, mm) | step raw -> filt (mm) |
+| 159 mm | 1.99 px       | 10.2 / 10.7          | 0.21 -> 0.22                        | 0.15 -> 0.12          |
+| 210 mm | 1.32 px       | 11.9 / 12.4          | 0.19 -> 0.18                        | 0.17 -> 0.13          |
+| 262 mm | 1.55 px       | 11.4 / 12.0          | 0.25 -> 0.22                        | 0.26 -> 0.18          |
+Jitter = deviation from a 0.5 s centred moving average (removes the slow hand drift; hand tremor
+stays in, so it is an upper bound on tracking noise). Step = frame-to-frame change: the Kalman
+filter cuts it 20-30 %. Total std incl. hand drift 0.3-3 mm. Render loop ~390 fps (no vsync).
+
+Screen-corner reprojection (S, 6 snapshots, strong side angles, eye x -206..+122 mm): the true
+screen corner = outer corner of the white quiet-zone tile at a corner marker, found in the image
+(Otsu threshold, extreme bright pixel along the outward diagonal); compared with the projected
+virtual screen corner. 8 corners: mean 1.80 px, rms 1.94, max 3.00 (one corner outside the image
+dropped). Marker corner rms per snapshot 1.1-2.0 px.
