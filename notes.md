@@ -255,3 +255,11 @@ Assets/Scripts/RoomLight.cs on Eye Camera; O key toggles matched / fixed light. 
   Not yet tested live.
 - Limits: no light direction; phone auto-exposure / white balance hide part of a change -> lock them.
 - Occlusion (the other half of the +3 bonus) is not done.
+
+# 17- Aquarium with better models
+
+FishTankWorld.cs rewritten: fish (6 patterns, bending swim), seaweed, branching coral, rocks, sand with light web.
+- No model files: each shape is position(u, v) + colour(u, v), turned into mesh and texture at start-up by Surface().
+- Quaternius CC0 models were the first choice, but Google Drive answered "Quota exceeded" for the files on 28 Dec.
+- Cost (Editor, batch mode): build 0.6 s once, 69k triangles, 269 objects, bending the fish and seaweed 0.9 ms per frame.
+- Tank walls still start at the screen edges; two fish still cross the glass.

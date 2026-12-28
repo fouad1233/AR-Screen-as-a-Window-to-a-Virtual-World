@@ -580,7 +580,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FishTankWorld
   screenWidthMm: 286.5
   depthMm: 900
-  water: {r: 0.02, g: 0.12, b: 0.22, a: 1}
+  water: {r: 0.02, g: 0.16, b: 0.28, a: 1}
 --- !u!114 &330585554
 MonoBehaviour:
   m_ObjectHideFlags: 0
