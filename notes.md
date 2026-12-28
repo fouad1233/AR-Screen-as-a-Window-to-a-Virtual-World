@@ -263,3 +263,11 @@ FishTankWorld.cs rewritten: fish (6 patterns, bending swim), seaweed, branching 
 - Quaternius CC0 models were the first choice, but Google Drive answered "Quota exceeded" for the files on 28 Dec.
 - Cost (Editor, batch mode): build 0.6 s once, 69k triangles, 269 objects, bending the fish and seaweed 0.9 ms per frame.
 - Tank walls still start at the screen edges; two fish still cross the glass.
+
+# 18- Aquarium with ready-made models
+
+Fish, jellyfish, starfish, anemone and coral are now 11 CC0 models from mint.gg (Assets/Resources/Aquarium, sources in SOURCES.txt).
+Section 17's code-built fish and coral are gone; sand, walls, rocks, seaweed and bubbles are still built in code.
+- GLB -> OBJ + base colour JPG (Unity reads no GLB without an extra package). Normal maps left out.
+- The models have no animation: our script bends them (wave from nose to tail), jellyfish pulse.
+- Cost (Editor, batch mode): 370k triangles, 138 objects, animation 1.4 ms per frame. App fps not measured yet.

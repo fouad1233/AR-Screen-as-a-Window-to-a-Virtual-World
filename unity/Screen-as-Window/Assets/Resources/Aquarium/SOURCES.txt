@@ -1,0 +1,4 @@
+Fish, coral and other animals: https://mint.gg/free-3d-models/<file name>, licence CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/), downloaded 2026-12-28 as GLB.
+Converted to OBJ + base colour JPG; geometry unchanged, normal and roughness maps left out.
+Sand, walls, rocks, seaweed and bubbles are built in code (FishTankWorld.cs).
