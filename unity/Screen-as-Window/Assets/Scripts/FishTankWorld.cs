@@ -67,7 +67,7 @@ public class FishTankWorld : MonoBehaviour
     }
 
     // Same rule as ScreenMarkerOverlay.WindowHeightMm: the window is the Game view.
-    float ScreenHeight() => screenWidthMm * Screen.height / Screen.width;
+    float ScreenHeight() => screenWidthMm * cam.pixelHeight / cam.pixelWidth;
 
     void Build()
     {

@@ -356,6 +356,7 @@ GameObject:
   - component: {fileID: 330585551}
   - component: {fileID: 330585553}
   - component: {fileID: 330585552}
+  - component: {fileID: 330585554}
   m_Layer: 0
   m_Name: Eye Camera
   m_TagString: MainCamera
@@ -580,6 +581,22 @@ MonoBehaviour:
   screenWidthMm: 286.5
   depthMm: 900
   water: {r: 0.02, g: 0.12, b: 0.22, a: 1}
+--- !u!114 &330585554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69aa6b775eae04c188883a2808c6d6f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoomLight
+  matchRoom: 1
+  referenceGrey: 0.18
+  levelRange: {x: 0.15, y: 2}
+  smoothSeconds: 0.5
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0

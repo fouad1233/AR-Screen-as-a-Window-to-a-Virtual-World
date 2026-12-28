@@ -28,7 +28,7 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 | Path | What |
 |---|---|
 | `unity/Screen-as-Window` | Unity project (scene `Assets/Scenes/WindowScene.unity`) |
-| `unity/Screen-as-Window/Assets/Scripts` | `EyeTracker` (camera, markers, PnP, Kalman, recording), `OffAxisProjection`, `ScreenMarkerOverlay`, `Compositor`, `FishTankWorld`, `LatencyTest`, `KalmanFilter3D` |
+| `unity/Screen-as-Window/Assets/Scripts` | `EyeTracker` (camera, markers, PnP, Kalman, recording), `OffAxisProjection`, `ScreenMarkerOverlay`, `Compositor`, `FishTankWorld`, `RoomLight`, `LatencyTest`, `KalmanFilter3D` |
 | `native/arucobridge` | C++/Obj-C++ plugin: ArUco, solvePnP, projectPoints, findHomography, AVFoundation capture |
 | `camera_calibration` | ChArUco calibration script and the result `camera_calibration.json` |
 | `unity/tests` | Kalman filter self-check |
@@ -77,6 +77,7 @@ The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Came
 |---|---|
 | C | fish-tank ↔ composite mode |
 | Tab | calibration scene (tunnel, grid, spheres at 10 / 50 / 200 cm) ↔ aquarium |
+| O | aquarium light: matched to the room (default) ↔ fixed |
 | H | hide / show the status text |
 | R | start / stop recording tracking to CSV |
 | S | save the current camera frame + detected corners |

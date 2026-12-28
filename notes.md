@@ -245,3 +245,13 @@ dropped). Marker corner rms per snapshot 1.1-2.0 px.
 docs/report/report.tex (IEEEtran conference, 5 pages) -> report.pdf. Build (BasicTeX + user-mode ieeetran):
   cd docs/report && pdflatex report.tex && pdflatex report.tex
 Red values (\tbd) = fill in after the final ChArUco calibration (Table II) and the student number.
+
+# 16- Room-matched lighting (bonus, lighting half)
+
+Assets/Scripts/RoomLight.cs on Eye Camera; O key toggles matched / fixed light. Aquarium only (tunnel is unlit).
+- Mean linear colour of every 16th camera pixel outside the screen quad (quad grown 15 %), smoothed 0.5 s.
+- Colour -> tint of directional + ambient light; brightness / 0.18 (0.15 - 2) -> strength, also reflections.
+- Tested offline on 2 snapshots: normal room level 0.78 / 1.12; same frames darkened and warmed in Python: 0.24 / 0.33.
+  Not yet tested live.
+- Limits: no light direction; phone auto-exposure / white balance hide part of a change -> lock them.
+- Occlusion (the other half of the +3 bonus) is not done.
