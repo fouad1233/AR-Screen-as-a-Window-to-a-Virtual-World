@@ -32,7 +32,7 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 | `native/arucobridge` | C++/Obj-C++ plugin: ArUco, solvePnP, projectPoints, findHomography, AVFoundation capture |
 | `camera_calibration` | ChArUco calibration script and the result `camera_calibration.json` |
 | `unity/tests` | Kalman filter self-check |
-| `helper_tools`, `print_markers` | grid texture, printable marker frame, camera list |
+| `helper_tools`, `print_markers` | `evaluate_recordings.py` (all numbers of the report from `build/recordings`), grid texture, printable marker frame, camera list |
 | `notes.md` | step-by-step design notes and measurements |
 
 ## 1. Calibrate the camera

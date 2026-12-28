@@ -271,3 +271,13 @@ Section 17's code-built fish and coral are gone; sand, walls, rocks, seaweed and
 - GLB -> OBJ + base colour JPG (Unity reads no GLB without an extra package). Normal maps left out.
 - The models have no animation: our script bends them (wave from nose to tail), jellyfish pulse.
 - Cost (Editor, batch mode): 370k triangles, 138 objects, animation 1.4 ms per frame. App fps not measured yet.
+
+# 19- Report corrections
+
+helper_tools/evaluate_recordings.py prints every number of the evaluation section:
+  python helper_tools/evaluate_recordings.py build/recordings 20261220
+- New: parallax check. Sphere centres in the snapshots vs s = e D/(d+D) + p d/(d+D): 5 positions, rms 0.4 mm, max 0.5 mm.
+  Spheres partly behind a marker tile or cut by the screen edge are skipped (decided from the formula, not from the error).
+- The corner script was lost and rewritten: mean 1.75, rms 1.90, max 2.89 px (section 14 had 1.80 / 1.94 / 3.00).
+- Report: phone model (Galaxy S26), 11 plugin functions, what SQPnP really minimises, 30 px threshold, room light, aquarium figure.
+- Still open in the report: final calibration column, camera frames of the aquarium and of composite mode.
