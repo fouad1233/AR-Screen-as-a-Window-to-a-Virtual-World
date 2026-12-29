@@ -325,7 +325,8 @@ public class EyeTracker : MonoBehaviour
     {
         if (!showStatus) return;
         // Middle of the screen, away from the markers so it can't disturb detection.
-        GUI.Label(new Rect(Screen.width / 2 - 350, Screen.height / 2 - 20, 700, 40), status);
+        var light = GetComponent<RoomLight>();
+        GUI.Label(new Rect(Screen.width / 2 - 350, Screen.height / 2 - 30, 700, 60), light ? status + "\n" + light.Status : status);
     }
 
     void OnDisable()

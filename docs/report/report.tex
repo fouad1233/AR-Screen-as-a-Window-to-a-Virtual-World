@@ -420,9 +420,10 @@ constant. With the luminance $g=0.2126\,m_r+0.7152\,m_g+0.0722\,m_b$, the direct
 \text{strength}&=\min\big(2,\ \max(0.15,\ g/g_0)\big),
 \end{aligned}
 \end{equation}
-where $g_0$ is the luminance when the mode is switched on, so that room counts as normal light. In two
-frames of the running system, with the room lamp on and off, $g$ was 0.038 and 0.005; these values
-give the strengths 1 and 0.15. The direction of the light is not estimated. The phone's automatic exposure
+where $g_0$ is the brightest room seen since the mode was switched on: it follows a brighter room with a 10\,s time constant and
+never falls, so that room counts as normal light. In two
+frames of the running system, with the room lamp on and off, $g$ was 0.038 and about 0.008; fed into the built application,
+they give the strengths 1 and 0.22. The direction of the light is not estimated. The phone's automatic exposure
 brightens a dark picture again and so hides part of the change; exposure and white balance must be locked to
 film it.
 

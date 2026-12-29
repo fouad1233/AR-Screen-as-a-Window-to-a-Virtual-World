@@ -305,3 +305,12 @@ Tab showed a flat magenta screen in the app, but not in the Editor. Magenta = th
 Room light: the camera sees even the lit room as dark (0.038), so the old fixed reference 0.18 gave 0.21 with the lamp on
 and 0.15 with it off. Now the room at the moment the mode is switched on is the reference (O twice = new reference): 1 -> 0.15.
 To film it, lock exposure and white balance in PhoneCam (AE lock, AWB lock).
+
+# 22- Room light did not dim after section 21
+
+- Reproduced with the real lamp on/off snapshots fed into a built player: if the first frame is dark, the dark room
+  became "normal light" (level 1.00). Now the reference follows a brighter room (10 s) and never falls: lamp off -> 0.33
+  after a dark start, 0.22 after a lit start.
+- RoomLight runs in LateUpdate, so it always comes after EyeTracker. (The order was not the cause: both orders worked.)
+- The status text shows "room light level (room, normal)".
+- Player tests in batch mode always have a 640x480 window: the marker layout is then wrong and every pose is rejected.

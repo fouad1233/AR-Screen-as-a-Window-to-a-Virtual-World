@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 // Virtual lighting that follows the real room (O key toggles, to compare with the fixed light).
-// The room at the moment it is switched on counts as normal light; press O twice to take a new reference.
+// Normal light = the brightest room seen since the light was switched on; press O twice to start again.
 // Mean colour of the camera pixels outside the screen quad -> colour and strength of the scene's
 // directional light, ambient light and reflections. Seen in the aquarium (the calibration scene is unlit).
 // ponytail: one mean colour, no light direction; and the phone's auto-exposure / white balance hide part
@@ -23,6 +23,7 @@ public class RoomLight : MonoBehaviour
     float lastTime = -1;
     Color room;
     float reference = -1;  // room brightness that gives the scene its normal light, -1 = take the next one
+    public string Status { get; private set; } = "";
 
     void Start()
     {
@@ -37,30 +38,40 @@ public class RoomLight : MonoBehaviour
         Apply(Color.white, 1);
     }
 
-    void Update()
+    // LateUpdate, not Update: EyeTracker.Update must have handled this frame first, and Unity does not guarantee
+    // the order of two Updates.
+    void LateUpdate()
     {
         if (Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame)
         {
             matchRoom = !matchRoom;
             lastTime = -1; reference = -1;
-            if (!matchRoom) Apply(Color.white, 1);
+            if (!matchRoom) { Apply(Color.white, 1); Status = "room light off (O)"; }
         }
         // Only with a fresh pose: otherwise the screen's own light would be measured as room light.
         if (!matchRoom || tracker.Frame == null || tracker.FrameId == lastFrame || tracker.ScreenCornersTime != Time.time) return;
         lastFrame = tracker.FrameId;
         if (!RoomColour(tracker.Frame, tracker.FrameWidth, tracker.FrameHeight, tracker.ScreenCornersPx, out Color measured)) return;
-        float k = lastTime < 0 ? 1 : 1 - Mathf.Exp(-(Time.time - lastTime) / smoothSeconds);
+        float sinceLast = Time.time - lastTime;
+        float k = lastTime < 0 ? 1 : 1 - Mathf.Exp(-sinceLast / smoothSeconds);
         lastTime = Time.time;
         room = Color.Lerp(room, measured, k);
+        // A dark first frame must not stay the reference: follow a brighter room, slowly (10 s) so that a short
+        // flash of the phone's auto-exposure hardly counts. It never falls, otherwise the dark room would become normal.
+        if (reference >= 0) reference = Mathf.Max(reference, Mathf.Lerp(reference, Grey(room), 1 - Mathf.Exp(-sinceLast / 10)));
         ApplyRoom(room);
     }
 
+    static float Grey(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
     public void ApplyRoom(Color linear)
     {
-        float grey = 0.2126f * linear.r + 0.7152f * linear.g + 0.0722f * linear.b;
+        float grey = Grey(linear);
         if (reference < 0) reference = Mathf.Max(grey, 0.005f);
         float max = Mathf.Max(linear.r, linear.g, linear.b, 1e-4f);
-        Apply(new Color(linear.r / max, linear.g / max, linear.b / max), Mathf.Clamp(grey / reference, levelRange.x, levelRange.y));
+        float level = Mathf.Clamp(grey / reference, levelRange.x, levelRange.y);
+        Apply(new Color(linear.r / max, linear.g / max, linear.b / max), level);
+        Status = $"room light {level:F2} (room {grey:F3}, normal {reference:F3})";
     }
 
     // tint: linear colour, largest channel 1.
