@@ -281,3 +281,13 @@ helper_tools/evaluate_recordings.py prints every number of the evaluation sectio
 - The corner script was lost and rewritten: mean 1.75, rms 1.90, max 2.89 px (section 14 had 1.80 / 1.94 / 3.00).
 - Report: phone model (Galaxy S26), 11 plugin functions, what SQPnP really minimises, 30 px threshold, room light, aquarium figure.
 - Still open in the report: final calibration column, camera frames of the aquarium and of composite mode.
+
+# 20- Pink aquarium in the built app
+
+Tab showed a flat magenta screen in the app, but not in the Editor. Magenta = the material has no shader.
+- Cause: I copied the material of a primitive cube. In the app that material is Hidden/InternalErrorShader: a build only
+  contains shaders that a scene or a Resources asset uses, and all our scene materials are Unlit.
+- Fix: Assets/Resources/Aquarium/Lit.mat (URP Lit), loaded with Resources.Load.
+- RoomLight also made the app darker than the Editor: it replaced the sky's light with a flat colour 5x darker.
+  It now starts from the sky's mean light (ambient probe).
+- Checked inside a built player this time (aquarium rendered to a PNG), not only in the Editor.

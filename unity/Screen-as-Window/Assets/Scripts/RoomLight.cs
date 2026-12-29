@@ -29,7 +29,9 @@ public class RoomLight : MonoBehaviour
         foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
             if (l.type == LightType.Directional) sun = l;
         sunIntensity = sun.intensity; sunColor = sun.color; reflections = RenderSettings.reflectionIntensity;
-        ambient = RenderSettings.ambientSkyColor;
+        // Mean light of the sky (constant term of the ambient probe, linear), so the scene keeps its brightness with a flat ambient.
+        SphericalHarmonicsL2 sky = RenderSettings.ambientProbe;
+        ambient = new Color(sky[0, 0], sky[1, 0], sky[2, 0]);
         RenderSettings.ambientMode = AmbientMode.Flat;
         Apply(Color.white, 1);
     }
@@ -64,7 +66,7 @@ public class RoomLight : MonoBehaviour
     {
         sun.color = sunColor * tint.gamma;
         sun.intensity = sunIntensity * level;
-        RenderSettings.ambientLight = (ambient.linear * tint * level).gamma;
+        RenderSettings.ambientLight = (ambient * tint * level).gamma;
         RenderSettings.reflectionIntensity = Mathf.Clamp01(reflections * level);
     }
 

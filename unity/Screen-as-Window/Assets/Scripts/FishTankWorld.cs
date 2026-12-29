@@ -105,10 +105,8 @@ public class FishTankWorld : MonoBehaviour
     void Build()
     {
         root = new GameObject("FishTankWorld");
-        // The primitive's default material (URP Lit) is always in the build; Shader.Find might not be.
-        var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
-        Destroy(probe);
+        // A material asset in Resources puts URP Lit in the build. A primitive's default material only works in the Editor (pink in the app).
+        baseMaterial = Resources.Load<Material>("Aquarium/Lit");
 
         float w = screenWidthMm / 2, h = ScreenHeight() / 2, d = depthMm;
         var rocks = new[] { new Vector4(-95, 0, 70, 45), new Vector4(80, 0, 250, 60), new Vector4(-45, 0, 520, 80), new Vector4(100, 0, 800, 100) };
