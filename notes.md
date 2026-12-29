@@ -291,3 +291,17 @@ Tab showed a flat magenta screen in the app, but not in the Editor. Magenta = th
 - RoomLight also made the app darker than the Editor: it replaced the sky's light with a flat colour 5x darker.
   It now starts from the sky's mean light (ambient probe).
 - Checked inside a built player this time (aquarium rendered to a PNG), not only in the Editor.
+
+# 21- Live test 2026-12-29: focal length was wrong, room light reference
+
+10 snapshots (aquarium, composite, lamp off). helper_tools/focal_from_snapshots.py 20261229:
+- f = 1308 px, not 752.7. Marker error 1.3-21 px -> 1.1-1.7 px; fit on one half gives 1.3-1.6 px on the other half.
+- 19 and 20 December snapshots fit both values (few markers / near-frontal), so nothing showed it before.
+- 1308 px = about 24 mm equivalent (main camera), 753 px = about 14 mm (ultra-wide). Either the board views had too
+  little tilt or PhoneCam used another lens. If it was the lens: keep the main lens from now on.
+- With f too short the eye is estimated 1.7x too close. camera_calibration.json now holds f = 1308 (interim 2);
+  the board calibration is still needed. Measurements of section 14 must be repeated.
+- App with the aquarium: more than 100 fps.
+Room light: the camera sees even the lit room as dark (0.038), so the old fixed reference 0.18 gave 0.21 with the lamp on
+and 0.15 with it off. Now the room at the moment the mode is switched on is the reference (O twice = new reference): 1 -> 0.15.
+To film it, lock exposure and white balance in PhoneCam (AE lock, AWB lock).

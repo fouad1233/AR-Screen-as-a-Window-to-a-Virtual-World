@@ -36,7 +36,7 @@ homography onto the screen quadrilateral in the camera image and blended into th
 constant-velocity Kalman filter stabilises the eye position. With the interim calibration the
 system runs at the camera's 30\,fps with 10--12\,ms processing per frame; the projected virtual
 screen corners lie 1.9\,px (RMS) from the true corners, virtual objects appear on the screen within
-0.5\,mm of the parallax formula, the eye jitter is below 0.3\,mm, and the
+0.5\,mm of the parallax formula, the eye jitter is a few tenths of a millimetre, and the
 flash-to-frame latency is 155\,ms, most of which we attribute to the phone-to-computer video link.
 \end{abstract}
 
@@ -173,8 +173,16 @@ board corners and views.
 $f_x$ and $f_y$ came out 2.3\,\% apart and $k_3=0.13$. On real screen snapshots this model gave
 7.9--9.5\,px marker reprojection error, while square pixels without distortion gave 1.3\,px: with few
 views the free model had overfit (Sec.~\ref{sec:lessons}). The script now fixes the aspect ratio
-($f_x=f_y$) and $k_3=0$. The results in this report use the interim model of Table~\ref{tab:calib};
-the final calibration with more, strongly tilted views will replace it.
+($f_x=f_y$) and $k_3=0$. The measurements of Sec.~\ref{sec:eval} use the first interim model of Table~\ref{tab:calib}.
+
+\textbf{Focal length check.} The screen's own markers are a flat target too, so we also calibrate from
+snapshots of the running system (\texttt{focal\_from\_snapshots.py}). Ten snapshots with strong side angles and 7--8
+visible markers gave $f=1308$\,px, not 753: the marker error of these frames falls from 1.3--21\,px to
+1.1--1.7\,px, and a fit on one half of the frames gives 1.3--1.6\,px on the other half. The older snapshots
+(near-frontal, or at most five markers) fit both values almost equally well, so they could not reveal this. The cause is either too few tilted
+board views, for which focal length and distance trade off, or a different phone lens. The
+application now uses the second interim model; a final board calibration with the lens fixed and strongly tilted views will
+replace it.
 
 \begin{table}[h]
 \centering
@@ -182,15 +190,16 @@ the final calibration with more, strongly tilted views will replace it.
 \label{tab:calib}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lccl@{}}
+\begin{tabular}{@{}lcccl@{}}
 \toprule
- & free fit (13 views) & interim (used) & final \\
+ & free fit & interim 1 & interim 2 & final \\
+ & (board) & (Sec.~\ref{sec:eval}) & (markers) & \\
 \midrule
-$f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & \tbd{--} \\
-$c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & \tbd{--} \\
-$k_1,k_2,k_3$ & 0.100, $-$0.287, 0.129 & 0, 0, 0 & \tbd{--} \\
-$p_1,p_2$ & $-$0.005, 0.004 & 0, 0 & \tbd{--} \\
-RMS (board) & 0.38\,px & -- & \tbd{--} \\
+$f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & 1308, 1308 & \tbd{--} \\
+$c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & 946, 536 & \tbd{--} \\
+$k_1,k_2,k_3$ & 0.100, $-$0.287, 0.129 & 0, 0, 0 & 0, 0, 0 & \tbd{--} \\
+$p_1,p_2$ & $-$0.005, 0.004 & 0, 0 & 0, 0 & \tbd{--} \\
+RMS & 0.38\,px & -- & 1.30\,px & \tbd{--} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -399,7 +408,7 @@ depths 0--800\,mm; the two front ones leave the tank through the glass ($z_W>0$)
 frustum. Rocks (70--800\,mm), corals, swaying plants, jellyfish and bubble columns at three depths give strong parallax
 cues, and colours fade towards the water colour with depth as a depth cue. The animal and coral meshes
 are CC0 models from Mint (mint.gg); their motion is computed in our script, and the sand, walls, rocks and
-plants are parametric surfaces generated in code (Fig.~\ref{fig:aquarium}).
+plants are parametric surfaces generated in code (Figs.~\ref{fig:aquarium} and~\ref{fig:aquaphoto}).
 
 \textbf{Room-matched lighting (bonus, key O).} The aquarium's light follows the real room. From every
 tracked frame we average the linear colour $\vect m$ of every 16th pixel (in $x$ and $y$) outside the projected screen
@@ -408,12 +417,14 @@ constant. With the luminance $g=0.2126\,m_r+0.7152\,m_g+0.0722\,m_b$, the direct
 \begin{equation}
 \begin{aligned}
 \text{tint}&=\vect m\,/\max(m_r,m_g,m_b),\\
-\text{strength}&=\min\big(2,\ \max(0.15,\ g/0.18)\big).
+\text{strength}&=\min\big(2,\ \max(0.15,\ g/g_0)\big),
 \end{aligned}
 \end{equation}
-On two recorded frames the strength was 0.78 and 1.12; the same frames darkened and warmed in software gave 0.24
-and 0.33. The direction of the light is not estimated, and the phone's automatic exposure hides
-part of a real change.
+where $g_0$ is the luminance when the mode is switched on, so that room counts as normal light. In two
+frames of the running system, with the room lamp on and off, $g$ was 0.038 and 0.005; these values
+give the strengths 1 and 0.15. The direction of the light is not estimated. The phone's automatic exposure
+brightens a dark picture again and so hides part of the change; exposure and white balance must be locked to
+film it.
 
 \begin{figure*}[t]
 \centering
@@ -423,6 +434,17 @@ part of a real change.
 \caption{Our own virtual world: window images rendered for the eye positions $(-200,60,350)$,
 $(0,0,450)$ and $(200,60,350)$\,mm in W, without the markers. These are renders, not camera frames: seen on the screen from the matching position, the walls continue the bezel.}
 \label{fig:aquarium}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.325\textwidth]{figs/aqua_222401.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/aqua_222405.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/aqua_222417.jpg}
+\caption{Raw frames of the tracked camera with the aquarium: fish-tank mode from the left and from the
+right, and composite mode (the monitor shows the camera video with the aquarium warped into the screen region).
+Recorded with interim model 1, whose focal length is too short; we attribute the thin strips of marker tiles around the warped image to it.}
+\label{fig:aquaphoto}
 \end{figure*}
 
 \begin{figure*}[t]
@@ -457,6 +479,10 @@ true fullscreen build.
 \item \textbf{Calibration overfit.} The composite quad came out short at the top and bottom. Snapshot
 analysis (Table~\ref{tab:overfit}) traced it to the free $f_x\ne f_y$ of the first calibration.
 \item \textbf{Innovation gate.} With a guessed $\sigma_m$ it rejected good data (see Sec.~\ref{sec:kalman}).
+\item \textbf{Wrong focal length.} Near-frontal snapshots fit almost any $f$; only strong side angles with all
+markers in view showed that 753\,px was wrong (Sec.~\ref{sec:calib}).
+\item \textbf{Shader missing in the build.} The aquarium was magenta in the built application but not in the Editor, because no
+asset referenced its shader. A material asset fixed it, and we now check renders from a built player.
 \item \textbf{Video feedback.} When the composite is shown on the monitor, the camera sees nested
 copies of the markers; keeping the largest detection per ID solved it, and the markers are drawn
 above the video so tracking never loses them.
@@ -480,8 +506,9 @@ $f_x=f_y$, no distortion & 1.3\\
 
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
-All measurements use the fullscreen build on the M1 with the interim calibration of
-Table~\ref{tab:calib}; they will be repeated after the final calibration.
+All measurements use the fullscreen build on the M1 with interim model 1 of
+Table~\ref{tab:calib}; they will be repeated after the final
+calibration. If its focal length was already wrong on that day, the true eye distances and the jitter in mm are up to 1.7 times larger than stated; errors in pixels are measured directly.
 
 \textbf{Screen-corner reprojection error.} As required, we project the virtual screen corners
 $(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
@@ -557,7 +584,7 @@ the remaining jitter is about one pixel at most and not visible. The filter cuts
 \textbf{Frame rate.} The camera delivers 30\,fps and every frame was tracked (no rejected poses in
 the recordings). Detection, PnP, the reprojection check and the filter take 10--12\,ms per frame on
 the M1, well within the 33\,ms budget; rendering runs at about 390\,fps (no vsync,
-calibration scene).
+calibration scene) and at more than 100\,fps with the aquarium.
 
 \textbf{Latency.} Key L flashes the screen white ten times; the latency is the time from the flash
 to the first camera frame whose mean brightness rises. Two runs (20 flashes) gave \textbf{mean
@@ -583,11 +610,11 @@ virtual world.
 
 %==============================================================================
 \section{Conclusion}
-The system turns a laptop screen into a geometrically correct window: the projected screen corners
+The system turns a laptop screen into a window onto a virtual world: in the measured snapshots the projected screen corners
 match the real ones with 1.9\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
-near and far objects show the predicted parallax within 0.5\,mm, at the camera's full 30\,fps. It works both as a
+near and far objects show the predicted parallax within 0.5\,mm, at the camera's full 30\,fps. The absolute eye distance depends on the focal length, which the final calibration must still confirm. The system works both as a
 true fish-tank display and as a compositing AR pipeline. Source code, build instructions and
-the measurement script (\texttt{evaluate\_recordings.py}) are in the project repository.
+the measurement scripts (\texttt{evaluate\_recordings.py}, \texttt{focal\_from\_snapshots.py}) are in the project repository.
 
 \begin{thebibliography}{9}
 \bibitem{ware93} C.~Ware, K.~Arthur, and K.~S.~Booth, ``Fish tank virtual reality,'' in
