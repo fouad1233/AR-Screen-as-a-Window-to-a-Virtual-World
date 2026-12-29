@@ -594,7 +594,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoomLight
   matchRoom: 1
-  referenceGrey: 0.18
   levelRange: {x: 0.15, y: 2}
   smoothSeconds: 0.5
 --- !u!1 &410087039

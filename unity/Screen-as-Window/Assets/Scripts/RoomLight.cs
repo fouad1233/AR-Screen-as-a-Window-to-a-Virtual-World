@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 // Virtual lighting that follows the real room (O key toggles, to compare with the fixed light).
+// The room at the moment it is switched on counts as normal light; press O twice to take a new reference.
 // Mean colour of the camera pixels outside the screen quad -> colour and strength of the scene's
 // directional light, ambient light and reflections. Seen in the aquarium (the calibration scene is unlit).
 // ponytail: one mean colour, no light direction; and the phone's auto-exposure / white balance hide part
@@ -11,7 +12,6 @@ using UnityEngine.Rendering;
 public class RoomLight : MonoBehaviour
 {
     public bool matchRoom = true;
-    public float referenceGrey = 0.18f;     // linear room brightness at which the scene keeps its normal light
     public Vector2 levelRange = new Vector2(0.15f, 2f);
     public float smoothSeconds = 0.5f;
 
@@ -22,6 +22,7 @@ public class RoomLight : MonoBehaviour
     long lastFrame = -1;
     float lastTime = -1;
     Color room;
+    float reference = -1;  // room brightness that gives the scene its normal light, -1 = take the next one
 
     void Start()
     {
@@ -41,7 +42,7 @@ public class RoomLight : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame)
         {
             matchRoom = !matchRoom;
-            lastTime = -1;
+            lastTime = -1; reference = -1;
             if (!matchRoom) Apply(Color.white, 1);
         }
         // Only with a fresh pose: otherwise the screen's own light would be measured as room light.
@@ -57,8 +58,9 @@ public class RoomLight : MonoBehaviour
     public void ApplyRoom(Color linear)
     {
         float grey = 0.2126f * linear.r + 0.7152f * linear.g + 0.0722f * linear.b;
+        if (reference < 0) reference = Mathf.Max(grey, 0.005f);
         float max = Mathf.Max(linear.r, linear.g, linear.b, 1e-4f);
-        Apply(new Color(linear.r / max, linear.g / max, linear.b / max), Mathf.Clamp(grey / referenceGrey, levelRange.x, levelRange.y));
+        Apply(new Color(linear.r / max, linear.g / max, linear.b / max), Mathf.Clamp(grey / reference, levelRange.x, levelRange.y));
     }
 
     // tint: linear colour, largest channel 1.
