@@ -45,10 +45,10 @@ exactly as in the demo: same app (PhoneCam → OBS Virtual Camera), 1920×1080 l
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r camera_calibration/requirements.txt
-python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, square_length_mm=22, marker_length_mm=13.2, output='camera_calibration/camera_calibration.json').run()"
+python camera_calibration/calibrate_charuco.py 1
 ```
 
-`source` is the OpenCV camera index (`python helper_tools/find_cameras.py` lists them). Views are taken
+`1` is the OpenCV camera index (`python helper_tools/find_cameras.py` lists them). Views are taken
 automatically when the board is still; cover the image corners and tilt the board 30–45°. Press Q after
 12+ views. The script fixes fx = fy and k3 = 0 (the free model overfit). Target RMS < 0.5 px.
 

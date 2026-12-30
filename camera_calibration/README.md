@@ -4,8 +4,8 @@ This utility captures multiple views of a ChArUco board, estimates the camera
 intrinsic matrix and lens distortion, reports the RMS reprojection error, and
 writes the result as JSON. Board lengths are specified in millimetres.
 
-The supplied board file is an 11-by-8 square board with 50 mm squares and
-30 mm ArUco markers. The script uses those values by default. It assumes
+The supplied board (`print_markers/charuco_board_A4.pdf`) has 11 by 8 squares of 22 mm
+with 13.2 mm ArUco markers. The script uses those values by default. It assumes
 `DICT_4X4_50`, based on the 4-by-4 marker sheet; if the board was made with a
 different ArUco dictionary, pass that dictionary explicitly.
 
@@ -24,8 +24,11 @@ python -m pip install -r camera_calibration/requirements.txt
 Run with the default camera and board settings:
 
 ```bash
-python camera_calibration/calibrate_charuco.py
+python camera_calibration/calibrate_charuco.py      # camera 1
+python camera_calibration/calibrate_charuco.py 0    # another camera index
 ```
+
+The result overwrites `camera_calibration/camera_calibration.json`.
 
 For custom settings, create and run a calibrator from Python:
 

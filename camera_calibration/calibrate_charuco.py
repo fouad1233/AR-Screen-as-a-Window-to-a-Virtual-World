@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,15 +31,15 @@ class CharucoCalibrator:
         source: int | str = 1,
         squares_x: int = 11,
         squares_y: int = 8,
-        square_length_mm: float = 50.0,
-        marker_length_mm: float = 30.0,
+        square_length_mm: float = 22.0,
+        marker_length_mm: float = 13.2,
         dictionary_name: str = "DICT_4X4_50",
         min_views: int = 12,
         max_views: int = 30,
         min_corners: int = 12,
         still_px: float = 2.0,
         new_view_px: float = 50.0,
-        output: str | Path = "camera_calibration.json",
+        output: str | Path = Path(__file__).with_name("camera_calibration.json"),
     ):
         if min_views < 3:
             raise ValueError("min_views must be at least 3.")
@@ -335,4 +336,5 @@ class CharucoCalibrator:
 
 
 if __name__ == "__main__":
-    CharucoCalibrator().run()
+    # python calibrate_charuco.py [camera index]; indices: helper_tools/find_cameras.py
+    CharucoCalibrator(source=int(sys.argv[1]) if len(sys.argv) > 1 else 1).run()
