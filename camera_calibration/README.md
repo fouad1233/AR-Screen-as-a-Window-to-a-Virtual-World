@@ -28,7 +28,12 @@ python camera_calibration/calibrate_charuco.py      # camera 1
 python camera_calibration/calibrate_charuco.py 0    # another camera index
 ```
 
-The result overwrites `camera_calibration/camera_calibration.json`.
+The result overwrites `camera_calibration/camera_calibration.json`. Every view is also saved as a photo in
+`camera_calibration/views/<date>/` (not in git); pass that folder instead of the camera index to calibrate again from it.
+
+The RMS of each view is printed. Views worse than twice the median are dropped, then single corners farther than
+4 sigma; the RMS before that is kept in the JSON (`rms_without_outlier_removal_px`). If all views are equally bad,
+dropping cannot help: usually the board is not flat (simulated: 2 mm of bulge gives 0.8-0.9 px RMS and f about 2 % too small).
 
 For custom settings, create and run a calibrator from Python:
 
@@ -51,7 +56,7 @@ Views are captured automatically. Show the board, hold it still for a moment,
 then move or tilt it to a new pose and hold again. A view is taken when the
 detected corners moved less than `still_px` (default 2 px) since the previous
 frame, so the image is not motion-blurred, and on average more than
-`new_view_px` (default 50 px) from every view already captured, so it is a new
+`new_view_px` (default 35 px) from every view already captured, so it is a new
 pose. Vary position, distance, and tilt, and include views near the image
 edges.
 

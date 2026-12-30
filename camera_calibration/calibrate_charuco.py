@@ -28,7 +28,7 @@ class CharucoCalibrator:
 
     def __init__(
         self,
-        source: int | str = 1,
+        source: int | str | Path = 1,
         squares_x: int = 11,
         squares_y: int = 8,
         square_length_mm: float = 22.0,
@@ -38,7 +38,7 @@ class CharucoCalibrator:
         max_views: int = 30,
         min_corners: int = 12,
         still_px: float = 2.0,
-        new_view_px: float = 50.0,
+        new_view_px: float = 35.0,
         output: str | Path = Path(__file__).with_name("camera_calibration.json"),
     ):
         if min_views < 3:
@@ -94,6 +94,30 @@ class CharucoCalibrator:
         detector = aruco.ArucoDetector(dictionary, aruco.DetectorParameters())
         return board, detector
 
+    def _detect(self, gray: np.ndarray):
+        """Markers, then the ChArUco corners between them (None if there are none)."""
+        marker_corners, marker_ids, _ = self.detector.detectMarkers(gray)
+        if marker_ids is None or not len(marker_ids):
+            return marker_corners, None, None, None
+        _, corners, ids = cv2.aruco.interpolateCornersCharuco(marker_corners, marker_ids, gray, self.board)
+        return marker_corners, marker_ids, corners, ids
+
+    def _load_views(self, folder: Path):
+        """The views of an earlier run, from its saved photos."""
+        object_views, image_views, image_size = [], [], None
+        for path in sorted(folder.glob("view_*.png")):
+            gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+            _, _, corners, ids = self._detect(gray)
+            if ids is None or len(ids) < self.min_corners:
+                continue
+            object_view, image_view = self._calibration_points(corners, ids)
+            object_views.append(object_view)
+            image_views.append(image_view)
+            image_size = gray.shape[::-1]
+        if len(image_views) < self.min_views:
+            raise RuntimeError(f"Only {len(image_views)} usable photos in {folder}.")
+        return object_views, image_views, image_size
+
     def _calibration_points(
         self, corners: np.ndarray, ids: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -142,6 +166,8 @@ class CharucoCalibrator:
             capture.release()
             raise RuntimeError(f"Could not open camera/video source: {self.source}")
 
+        # Every view is kept as a photo, so a bad result can be examined or repeated without the camera.
+        folder = Path(__file__).parent / "views" / datetime.now().strftime("%Y%m%d_%H%M%S")
         object_views = []
         image_views = []
         captured_maps: list[dict[int, np.ndarray]] = []
@@ -165,25 +191,12 @@ class CharucoCalibrator:
                 height, width = frame.shape[:2]
                 frame_size = (width, height)
                 gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                # Find markers and ids in the image.
-                marker_corners, marker_ids, _ = self.detector.detectMarkers(gray)
-                charuco_corners = None
-                charuco_ids = None
-                corner_count = 0
-
-                # Find ChArUco corners by interpolating between detected markers.
-                if marker_ids is not None and len(marker_ids):
-                    _, charuco_corners, charuco_ids = (
-                        cv2.aruco.interpolateCornersCharuco(
-                            marker_corners, marker_ids, gray, self.board
-                        )
-                    )
+                marker_corners, marker_ids, charuco_corners, charuco_ids = self._detect(gray)
+                corner_count = 0 if charuco_ids is None else len(charuco_ids)
+                if marker_ids is not None:
                     cv2.aruco.drawDetectedMarkers(frame, marker_corners, marker_ids)
-                    if charuco_ids is not None:
-                        corner_count = len(charuco_ids)
-                        cv2.aruco.drawDetectedCornersCharuco(
-                            frame, charuco_corners, charuco_ids, (0, 255, 0)
-                        )
+                if corner_count:
+                    cv2.aruco.drawDetectedCornersCharuco(frame, charuco_corners, charuco_ids, (0, 255, 0))
 
                 current = None
                 if corner_count >= self.min_corners:
@@ -214,6 +227,8 @@ class CharucoCalibrator:
                         image_size = frame_size
                         object_views.append(object_view)
                         image_views.append(image_view)
+                        folder.mkdir(parents=True, exist_ok=True)
+                        cv2.imwrite(str(folder / f"view_{len(image_views):02d}.png"), gray)
                         captured_maps.append(current)
                         status = f"Captured view {len(image_views)}."
                         # Recalibrate with all views so far. The RMS only changes
@@ -289,14 +304,43 @@ class CharucoCalibrator:
         image_views: list[np.ndarray],
         image_size: tuple[int, int],
     ) -> None:
-        try:
+        def solve(objects, images):
             # distortion is a 1D array of 5 coefficients: [k1, k2, p1, p2, k3]
-            rms, camera_matrix, distortion, _, _ = cv2.calibrateCamera(
-                object_views, image_views, image_size, np.eye(3), None,
-                flags=CALIBRATION_FLAGS,
+            rms, K, distortion, rotations, translations, _, _, errors = cv2.calibrateCameraExtended(
+                objects, images, image_size, np.eye(3), None, flags=CALIBRATION_FLAGS
             )
+            return rms, K, distortion, rotations, translations, errors.ravel()
+
+        try:
+            rms_all, *_, errors = solve(object_views, image_views)
+            numbers = list(range(1, len(image_views) + 1))
+            print("\nRMS of each view (px): " + "  ".join(f"{n}:{e:.2f}" for n, e in zip(numbers, errors)))
+
+            # Outlier views: worse than twice the median view. Dropped one at a time, because one bad view also
+            # spoils the errors of the good ones.
+            while len(image_views) > self.min_views and errors.max() > 2 * np.median(errors):
+                worst = int(errors.argmax())
+                print(f"Dropped view {numbers[worst]} ({errors[worst]:.2f} px)")
+                object_views, image_views, numbers = (
+                    [v for i, v in enumerate(views) if i != worst] for views in (object_views, image_views, numbers)
+                )
+                *_, errors = solve(object_views, image_views)
+
+            # Outlier corners (a finger, a reflection): farther off than 4 robust standard deviations.
+            _, K, distortion, rotations, translations, _ = solve(object_views, image_views)
+            distances = [
+                np.linalg.norm(cv2.projectPoints(o, r, t, K, distortion)[0] - p, axis=2).ravel()
+                for o, p, r, t in zip(object_views, image_views, rotations, translations)
+            ]
+            limit = 4 * np.median(np.concatenate(distances)) / 1.18  # median 2D distance = 1.18 sigma
+            keep = [d < limit if (d < limit).sum() >= self.min_corners else d >= 0 for d in distances]
+            dropped = sum(int((~k).sum()) for k in keep)
+            object_views = [o[k] for o, k in zip(object_views, keep)]
+            image_views = [p[k] for p, k in zip(image_views, keep)]
+            rms, camera_matrix, distortion, _, _, errors = solve(object_views, image_views)
         except cv2.error as exc:
             raise RuntimeError(f"OpenCV calibration failed: {exc}") from exc
+        print(f"Dropped {dropped} single corners. RMS with everything: {rms_all:.4f} px")
 
         result = {
             "board": {
@@ -311,6 +355,7 @@ class CharucoCalibrator:
             "camera_matrix": camera_matrix.tolist(),
             "distortion_coefficients": distortion.reshape(-1).tolist(),
             "rms_reprojection_error_px": float(rms),
+            "rms_without_outlier_removal_px": float(rms_all),
             "views_used": len(image_views),
             "calibrated_at_utc": datetime.now(timezone.utc).isoformat(),
         }
@@ -325,16 +370,20 @@ class CharucoCalibrator:
         print(f"Saved calibration to {self.output.resolve()}")
         if rms >= 0.5:
             print(
-                "Warning: RMS is at or above the assignment target of 0.5 px. "
-                "Retake varied, sharp views and verify the board measurements."
+                "Warning: RMS is at or above the target of 0.5 px, and no single view is to blame. "
+                "Usual cause: the board is not flat (2 mm of bulge gives about 0.8 px). Glue it to something rigid."
             )
 
     def run(self) -> None:
         """Capture views, calibrate the camera, and save the result."""
-        object_views, image_views, image_size = self._capture_views()
+        if isinstance(self.source, Path):
+            object_views, image_views, image_size = self._load_views(self.source)
+        else:
+            object_views, image_views, image_size = self._capture_views()
         self._calibrate(object_views, image_views, image_size)
 
 
 if __name__ == "__main__":
-    # python calibrate_charuco.py [camera index]; indices: helper_tools/find_cameras.py
-    CharucoCalibrator(source=int(sys.argv[1]) if len(sys.argv) > 1 else 1).run()
+    # python calibrate_charuco.py [camera index | folder with saved views]; indices: helper_tools/find_cameras.py
+    argument = sys.argv[1] if len(sys.argv) > 1 else "1"
+    CharucoCalibrator(source=int(argument) if argument.isdigit() else Path(argument)).run()
