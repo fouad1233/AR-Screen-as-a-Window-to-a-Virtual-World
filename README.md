@@ -29,10 +29,10 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 |---|---|
 | `unity/Screen-as-Window` | Unity project (scene `Assets/Scenes/WindowScene.unity`) |
 | `unity/Screen-as-Window/Assets/Scripts` | `EyeTracker` (camera, markers, PnP, Kalman, recording), `OffAxisProjection`, `ScreenMarkerOverlay`, `Compositor`, `FishTankWorld`, `RoomLight`, `LatencyTest`, `KalmanFilter3D` |
-| `native/arucobridge` | C++/Obj-C++ plugin: ArUco, solvePnP, projectPoints, findHomography, AVFoundation capture |
+| `native/arucobridge` | C++/Obj-C++ plugin: ArUco, solvePnP, projectPoints, findHomography, AVFoundation capture; marker-less screen tracking (`screen.cpp`) |
 | `camera_calibration` | ChArUco calibration script and the result `camera_calibration.json` |
 | `unity/tests` | Kalman filter self-check |
-| `helper_tools`, `print_markers` | `evaluate_recordings.py` (all numbers of the report from `build/recordings`), `focal_from_snapshots.py` (checks the focal length with S-key snapshots), grid texture, printable marker frame, camera list |
+| `helper_tools`, `print_markers` | `evaluate_recordings.py` (all numbers of the report from `build/recordings`), `focal_from_snapshots.py` (checks the focal length with S-key snapshots), `evaluate_markerless.py` (marker-less pose against the markers), grid texture, printable marker frame, camera list |
 | `notes.md` | step-by-step design notes and measurements |
 
 ## 1. Calibrate the camera
@@ -79,6 +79,7 @@ The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Came
 | C | fish-tank ↔ composite mode |
 | Tab | calibration scene (tunnel, grid, spheres at 10 / 50 / 200 cm) ↔ aquarium |
 | P | markers: drawn on the screen (default) ↔ printed paper frame (`print_markers/print_markers.pdf`, A3 at 100 %) |
+| M | marker-less: follow the screen's black frame, nothing drawn on the picture ↔ markers |
 | O | aquarium light: matched to the room (default) ↔ fixed |
 | H | hide / show the status text |
 | R | start / stop recording tracking to CSV |

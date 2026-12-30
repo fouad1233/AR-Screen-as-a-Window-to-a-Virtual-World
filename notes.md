@@ -330,3 +330,25 @@ To film it, lock exposure and white balance in PhoneCam (AE lock, AWB lock).
 - Simulated with true f = 1308 (A4, 16 views): tilted views 1307.8; nearly flat views 1292 (tilt matters most);
   print 3 % too small 1308.7 (harmless); print stretched 1 % in one direction 1299 (bad: the two bars must be equal).
 - The report still describes the 50 mm board: update it with the new calibration.
+
+# 25- Marker-less tracking (M key, bonus)
+
+Idea: the screen is a plane with a black frame. Known edges in W (z = 0): 4 inner edges (picture | black) and the outer
+left, right and top edges (black | metal rim), 8.1 mm and 13.4 mm outside the picture. Code: native/arucobridge/screen.cpp.
+
+1. Search (~90 ms, background task): line segments (LSD) -> each line's bright side says which edge it can be ->
+   3 sides give the pose: image line l and the camera centre span a plane with normal n = K^T l. Two parallel sides point
+   along n1 x n2, the third side is perpendicular to that and to n3: R. Then n_i . (R X_i + t) = 0 is linear in t.
+   Every pose is scored by how many points of all 7 edges lie on a real image edge with black on the right side.
+2. Follow (~3 ms, every frame): start from the last pose, find each edge along its normal (every 5 mm), robust
+   least squares (Tukey) on the pose. A hidden side or a hand only removes points.
+3. Not accepted if the visible edges do not fix the eye (more than 0.6 mm per px of edge noise).
+   Plane: normal = third column of R, distance from n . t.
+
+Check: helper_tools/evaluate_markerless.py (reference = markers in the same photo).
+- 15 snapshots with at least 2 screen corners in the picture: all right, eye 0.6-3.3 mm from the marker pose.
+- 4 snapshots with 1 corner in the picture: 2 not found, 2 WRONG (31 and 125 mm). Keep at least half of the screen in view.
+- Screen content (and markers) replaced in the photo + 2 hand-like blobs: search 101/120 right, 19 not found;
+  follow 107/120 right, 5 wrong, 8 not found.
+- All-black picture: often wrong or not found (no inner edge). The app's scenes are not black.
+- The frame size 8.1 / 13.4 mm was fitted on the same snapshots. Not tested live yet.
