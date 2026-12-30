@@ -415,6 +415,8 @@ a soft edge of width $\phi=0.004$. Inverse mapping leaves no holes.
 \end{enumerate}
 If the pose is lost for more than 0.3\,s, the raw video is shown. The markers stay drawn on the
 monitor, so tracking continues while the composite is displayed; the warp then covers them in the output.
+The 16:9 video fills the 16:10 monitor and loses 5\,\% on the left and right. Fitting it with black bars made
+the marker-less mode take the edge of a bar for the edge of the screen.
 
 \textbf{True fish-tank mode (bonus).} In the default mode the off-axis render is shown on the monitor
 itself, driven by the tracked camera, with the markers drawn on top. The raw camera video then
@@ -465,12 +467,12 @@ $(0,0,450)$ and $(200,60,350)$\,mm in W, without the markers. These are renders,
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.325\textwidth]{figs/aqua_222401.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/aqua_222405.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/aqua_222417.jpg}
-\caption{Raw frames of the tracked camera with the aquarium: fish-tank mode from the left and from the
-right, and composite mode (the monitor shows the camera video with the aquarium warped into the screen region).
-Recorded with interim model 1, whose focal length is too short; we attribute the thin strips of marker tiles around the warped image to it.}
+\includegraphics[width=0.325\textwidth]{figs/live_144354.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/live_144412.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/live_153400.jpg}
+\caption{Raw frames of the tracked camera with the aquarium in marker-less mode, interim model 2: fish-tank mode from the left
+(eye $(-139,142,352)$\,mm) and from the right ($(98,213,288)$\,mm), and composite mode (the monitor shows the camera video with
+the aquarium warped into the screen region). No markers are drawn; the screen is tracked by its black frame alone.}
 \label{fig:aquaphoto}
 \end{figure*}
 
@@ -533,7 +535,7 @@ $f_x=f_y$, no distortion & 1.3\\
 
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
-All measurements use the fullscreen build on the M1 with interim model 1 of
+All measurements except the marker-less check (interim model 2) use the fullscreen build on the M1 with interim model 1 of
 Table~\ref{tab:calib}; they will be repeated after the final
 calibration. If its focal length was already wrong on that day, the true eye distances and the jitter in mm are up to 1.7 times larger than stated; errors in pixels are measured directly.
 
@@ -623,7 +625,10 @@ least two screen corners the black frame was found, with the eye 0.6--3.3\,mm an
 reference. With only one corner in the picture (4 photos), two were reported as not found and two gave a wrong pose
 (31 and 125\,mm off). To test without markers and with occlusion, we replaced the screen content in the 15 photos and drew two arm-like
 shapes over different sides (120 images): the search was right in 101 and reported nothing in 19; following from a
-nearby pose was right in 107, wrong in 5 and lost in 8.
+nearby pose was right in 107, wrong in 5 and lost in 8. In live use without markers we stored 18 frames
+(Fig.~\ref{fig:aquaphoto}). The search on each single frame, without the previous pose, found the screen in 15; the
+three misses have strong window reflections on the glass. In one of the 15, taken when the composite still had
+black bars, the top edge was wrong.
 
 %==============================================================================
 \section{Limitations and Future Work}\label{sec:limits}
@@ -635,8 +640,8 @@ measured latency.
 ChArUco calibration with more tilted views will replace it.
 \item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings at
 larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
-\item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. It was checked on
-stored photos, not yet in a live session, and the frame size was fitted on the same photos.
+\item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. Strong reflections on
+the glass can hide the black frame. The live frames have no reference pose, and the frame size was fitted on the photos used for the check.
 \item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends
 them slightly near the image border. In composite mode, real objects in front of the screen do not occlude the
 virtual world.
