@@ -24,6 +24,12 @@ public static class ArucoBridge
 
     [DllImport(Lib)] public static extern int ab_find_homography(float[] src, float[] dst, int n, double[] H);
 
+    // Marker-less: the screen from its black frame (native/arucobridge/screen.cpp). size: screen width, height, black frame
+    // left/right, top (mm). track = 1 starts from the pose in rvec/tvec (~3 ms), 0 searches the whole picture (~90 ms).
+    // info: share of visible edge points that fit, their rms (px), position uncertainty (mm per px), search score.
+    [DllImport(Lib)] public static extern int ab_find_screen(byte[] rgba, int width, int height, float[] size, double[] K, double[] dist,
+                                                             int track, double[] rvec, double[] tvec, float[] info);
+
     // Camera (OpenCV AVFoundation capture on a background thread, native/arucobridge/camera.mm).
     // ab_camera_find: OpenCV index of the first camera whose name contains `name`, or -1;
     // fills `names` with "index name" lines.
