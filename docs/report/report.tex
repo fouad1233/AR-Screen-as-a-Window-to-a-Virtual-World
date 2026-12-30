@@ -289,7 +289,7 @@ Following takes about 3\,ms per frame; the 90\,ms search runs in the background 
 \centering
 \includegraphics[width=\columnwidth]{figs/markerless.jpg}
 \caption{Marker-less pose drawn as the screen edges (green) and the outer edges of the black frame (yellow). Left: real
-photo; the markers in it serve only as reference. Right: the same kind of photo with the screen content replaced and two
+photo; the markers in it serve only as reference. Right: another photo with the screen content replaced and two
 synthetic arms over the frame.}
 \label{fig:markerless}
 \end{figure}
@@ -484,23 +484,23 @@ $(0,0,450)$ and $(200,60,350)$\,mm in W, without the markers. These are renders,
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.325\textwidth]{figs/live_144354.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/live_144412.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/live_153400.jpg}
-\caption{Raw frames of the tracked camera with the aquarium in marker-less mode, interim model 2: fish-tank mode from the left
-(eye $(-139,142,352)$\,mm) and from the right ($(98,213,288)$\,mm), and composite mode (the monitor shows the camera video with
-the aquarium warped into the screen region). No markers are drawn; the screen is tracked by its black frame alone.}
+\includegraphics[width=0.325\textwidth]{figs/live_left.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/live_right.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/live_composite.jpg}
+\caption{Frames of the tracked camera with the aquarium, final calibration, cropped. Left and centre: fish-tank mode without markers, the screen is
+tracked by its black frame alone (eye $(-168,118,410)$ and $(99,120,423)$\,mm). Right: composite mode with markers; the monitor shows the
+camera video with the aquarium warped into the screen region (a bystander's face is blurred).}
 \label{fig:aquaphoto}
 \end{figure*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.325\textwidth]{figs/view_203340.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/view_203351.jpg}\hfill
-\includegraphics[width=0.325\textwidth]{figs/view_203354.jpg}
-\caption{Raw frames of the tracked camera in true fish-tank mode (calibration scene), from a strong
-left angle (eye $x=-206$\,mm), from above, and from the right. The front ring of the tunnel stays on
-the bezel; the red (10\,cm), yellow (50\,cm) and blue (2\,m) spheres show different parallax. The
+\includegraphics[width=0.325\textwidth]{figs/view_left.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/view_above.jpg}\hfill
+\includegraphics[width=0.325\textwidth]{figs/view_right.jpg}
+\caption{Frames of the tracked camera in true fish-tank mode (calibration scene), cropped: from the left (eye $(-196,102,342)$\,mm),
+from above ($(-54,131,353)$\,mm) and from the right ($(167,113,385)$\,mm). The front ring of the tunnel stays on
+the bezel; the red (10\,cm) and yellow (50\,cm) spheres show different parallax. The
 eight markers with their white quiet zones are drawn on the screen.}
 \label{fig:views}
 \end{figure*}
