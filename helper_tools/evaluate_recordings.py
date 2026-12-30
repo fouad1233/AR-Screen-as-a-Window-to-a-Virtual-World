@@ -34,19 +34,24 @@ def recordings(folder, date):
             p = np.array([[float(r[f"{kind}_{a}"]) for a in "xyz"] for r in ok])
             # Deviation from a 0.5 s centred moving average: removes the slow drift of a hand-held phone.
             full = np.nonzero((t - t[0] >= 0.25) & (t[-1] - t >= 0.25))[0]
-            dev = np.array([p[i] - p[np.abs(t - t[i]) <= 0.25].mean(axis=0) for i in full])
-            out.append((rms(np.linalg.norm(dev, axis=1)), rms(np.linalg.norm(np.diff(p, axis=0), axis=1)), p[:, 2].mean()))
+            jitter = lambda v: rms(np.linalg.norm([v[i] - v[np.abs(t - t[i]) <= 0.25].mean(axis=0) for i in full], axis=1))
+            # The same for the picture: where the blue sphere (2 m deep) is on the screen, in screen pixels.
+            (x, y, depth), *_ = SPHERES["blue 2 m"]
+            on_screen = (p[:, :2] * depth + np.array([x, y]) * p[:, 2:]) / (p[:, 2:] + depth) * 2560 / 286.5
+            out.append((jitter(p), rms(np.linalg.norm(np.diff(p, axis=0), axis=1)), p[:, 2].mean(), jitter(on_screen)))
         proc = [float(r["proc_ms"]) for r in ok]
         print(f"{os.path.basename(path)}: {t[-1] - t[0]:.1f} s, {len(ok)}/{len(rows)} frames ok, eye z {out[0][2]:.0f} mm, "
               f"marker {np.mean([float(r['reproj_px']) for r in ok]):.2f} px, jitter {out[0][0]:.2f} -> {out[1][0]:.2f} mm, "
-              f"step {out[0][1]:.2f} -> {out[1][1]:.2f} mm, processing {np.median(proc):.1f} / {np.percentile(proc, 95):.1f} ms (median / p95)")
+              f"step {out[0][1]:.2f} -> {out[1][1]:.2f} mm, far sphere {out[0][3]:.1f} -> {out[1][3]:.1f} px, processing {np.median(proc):.1f} / {np.percentile(proc, 95):.1f} ms (median / p95)")
 
 
-def latency(folder):
+def latency(folder, date):
     if not os.path.exists(folder + "/latency.csv"):
         return
     with open(folder + "/latency.csv") as f:
-        ms = [float(v) for line in f for v in line.split(",")[1].split()]
+        ms = [float(v) for line in f if line[:19].replace("-", "").replace(":", "").replace(" ", "_").startswith(date) for v in line.split(",")[1].split()]
+    if not ms:
+        return
     print(f"latency: {len(ms)} flashes, mean {np.mean(ms):.0f}, median {np.median(ms):.0f}, range {min(ms):.0f}-{max(ms):.0f} ms")
 
 
@@ -150,5 +155,5 @@ if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../build/recordings")
     date = sys.argv[2] if len(sys.argv) > 2 else ""
     recordings(folder, date)
-    latency(folder)
+    latency(folder, date)
     snapshots(folder, date)
