@@ -2,111 +2,155 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
-// Virtual lighting that follows the real room (O key toggles, to compare with the fixed light).
-// Normal light = the brightest room seen since the light was switched on; press O twice to start again.
-// Mean colour of the camera pixels outside the screen quad -> colour and strength of the scene's
-// directional light, ambient light and reflections. Seen in the aquarium (the calibration scene is unlit).
-// ponytail: one mean colour, no light direction; and the phone's auto-exposure / white balance hide part
-// of a change in the room, so lock them for the full effect.
+// The aquarium's light follows the light of the real room. O key: on / off.
+//
+// IDEA  The camera pixels outside the screen show the room: their mean gives its brightness and colour.
+//
+//   Step 1  IsInside       leave out the screen, it has its own light
+//   Step 2  MeasureRoom    mean linear colour of the other pixels       m = sum L(I) / N
+//   Step 3  FollowRoom     smooth it over time                          room += k (m - room)
+//   Step 4  Brightness     one number for how bright it is              g = 0.2126 r + 0.7152 g + 0.0722 b
+//   Step 5  FollowRoom     compare with the normal room                 level = g / normal
+//   Step 6  FollowRoom     colour without brightness                    tint = room / max(r, g, b)
+//   Step 7  SetLights      multiply the scene's lights by level and tint
+//
+// ponytail: no light direction, and the colour of walls and tables counts as light colour.
+// The phone's auto-exposure and white balance hide part of a change: lock them for the full effect.
 [RequireComponent(typeof(EyeTracker))]
 public class RoomLight : MonoBehaviour
 {
     public bool matchRoom = true;
-    public Vector2 levelRange = new Vector2(0.15f, 2f);
+    public Vector2 levelRange = new Vector2(0.15f, 2f);  // darkest and brightest light level
     public float smoothSeconds = 0.5f;
+
+    const float NormalSeconds = 10;       // slow, so a short flash of the auto-exposure hardly changes the normal room
+    const float ScreenMargin = 1.15f;     // the screen is left out 15 % larger, because of the glow around it
+    const int PixelStep = 16;             // every 16th pixel in x and y is enough for a mean
+
+    public string Status { get; private set; } = "";
 
     EyeTracker tracker;
     Light sun;
-    float sunIntensity, reflections;
+    float sunIntensity, reflections;      // the scene's own light: what level 1 and a white tint give
     Color sunColor, ambient;
-    long lastFrame = -1;
-    float lastTime = -1;
-    Color room;
-    float reference = -1;  // room brightness that gives the scene its normal light, -1 = take the next one
-    public string Status { get; private set; } = "";
+
+    Color room;                           // smoothed colour of the room (linear)
+    float normal;                         // brightness of the normal room, 0 = not measured yet
+    float lastTime;
 
     void Start()
     {
         tracker = GetComponent<EyeTracker>();
-        foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
-            if (l.type == LightType.Directional) sun = l;
-        sunIntensity = sun.intensity; sunColor = sun.color; reflections = RenderSettings.reflectionIntensity;
-        // Mean light of the sky (constant term of the ambient probe, linear), so the scene keeps its brightness with a flat ambient.
+        sun = FindAnyObjectByType<Light>();  // the scene has one light
+        sunIntensity = sun.intensity;
+        sunColor = sun.color;
+        reflections = RenderSettings.reflectionIntensity;
+
+        // Mean colour of the sky, used as one flat ambient light that can be dimmed.
         SphericalHarmonicsL2 sky = RenderSettings.ambientProbe;
         ambient = new Color(sky[0, 0], sky[1, 0], sky[2, 0]);
         RenderSettings.ambientMode = AmbientMode.Flat;
-        Apply(Color.white, 1);
+        SetLights(1, Color.white);
     }
 
-    // LateUpdate, not Update: EyeTracker.Update must have handled this frame first, and Unity does not guarantee
-    // the order of two Updates.
+    // LateUpdate: runs after EyeTracker.Update has handled the new camera frame.
     void LateUpdate()
     {
-        if (Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame) Toggle();
+
+        // Without a pose from this very frame we do not know which pixels are the screen.
+        bool screenFound = tracker.ScreenCornersTime == Time.time;
+        if (matchRoom && screenFound &&
+            MeasureRoom(tracker.Frame, tracker.FrameWidth, tracker.FrameHeight, tracker.ScreenCornersPx, out Color measured))
+            FollowRoom(measured, Time.time);
+    }
+
+    void Toggle()
+    {
+        matchRoom = !matchRoom;
+        normal = 0;  // measure the normal room again
+        SetLights(1, Color.white);
+        Status = matchRoom ? "" : "room light off (O)";
+    }
+
+    // STEP 1: is the pixel inside the screen?
+    // The corners go clockwise in the image, so an inside point is on the right of all 4 sides:
+    //     (q[i+1] - q[i]) x (p - q[i]) >= 0
+    static bool IsInside(Vector2 p, Vector2[] q)
+    {
+        for (int i = 0; i < 4; i++)
         {
-            matchRoom = !matchRoom;
-            lastTime = -1; reference = -1;
-            if (!matchRoom) { Apply(Color.white, 1); Status = "room light off (O)"; }
+            Vector2 side = q[(i + 1) % 4] - q[i], toPoint = p - q[i];
+            if (side.x * toPoint.y - side.y * toPoint.x < 0) return false;
         }
-        // Only with a fresh pose: otherwise the screen's own light would be measured as room light.
-        if (!matchRoom || tracker.Frame == null || tracker.FrameId == lastFrame || tracker.ScreenCornersTime != Time.time) return;
-        lastFrame = tracker.FrameId;
-        if (!RoomColour(tracker.Frame, tracker.FrameWidth, tracker.FrameHeight, tracker.ScreenCornersPx, out Color measured)) return;
-        float sinceLast = Time.time - lastTime;
-        float k = lastTime < 0 ? 1 : 1 - Mathf.Exp(-sinceLast / smoothSeconds);
-        lastTime = Time.time;
-        room = Color.Lerp(room, measured, k);
-        // A dark first frame must not stay the reference: follow a brighter room, slowly (10 s) so that a short
-        // flash of the phone's auto-exposure hardly counts. It never falls, otherwise the dark room would become normal.
-        if (reference >= 0) reference = Mathf.Max(reference, Mathf.Lerp(reference, Grey(room), 1 - Mathf.Exp(-sinceLast / 10)));
-        ApplyRoom(room);
+        return true;
     }
 
-    static float Grey(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
-
-    public void ApplyRoom(Color linear)
+    // STEP 2: mean colour of the pixels outside the screen.
+    // Pixel values are gamma coded. Only linear values are proportional to light, so convert first:
+    //     L(p) = about (p / 255)^2.2        m = sum L(I) / N
+    // Returns false if the screen fills the picture (less than 5 % of the pixels show the room).
+    static bool MeasureRoom(byte[] rgba, int width, int height, float[] cornersPx, out Color mean)
     {
-        float grey = Grey(linear);
-        if (reference < 0) reference = Mathf.Max(grey, 0.005f);
-        float max = Mathf.Max(linear.r, linear.g, linear.b, 1e-4f);
-        float level = Mathf.Clamp(grey / reference, levelRange.x, levelRange.y);
-        Apply(new Color(linear.r / max, linear.g / max, linear.b / max), level);
-        Status = $"room light {level:F2} (room {grey:F3}, normal {reference:F3})";
+        var screen = new Vector2[4];
+        for (int i = 0; i < 4; i++) screen[i] = new Vector2(cornersPx[2 * i], cornersPx[2 * i + 1]);
+        Vector2 centre = (screen[0] + screen[1] + screen[2] + screen[3]) / 4;
+        for (int i = 0; i < 4; i++) screen[i] = centre + (screen[i] - centre) * ScreenMargin;
+
+        Color sum = Color.clear;
+        int outside = 0, all = 0;
+        for (int y = PixelStep / 2; y < height; y += PixelStep)
+            for (int x = PixelStep / 2; x < width; x += PixelStep)
+            {
+                all++;
+                if (IsInside(new Vector2(x, y), screen)) continue;
+                int i = (y * width + x) * 4;
+                Color pixel = new Color32(rgba[i], rgba[i + 1], rgba[i + 2], 255);
+                sum += pixel.linear;
+                outside++;
+            }
+        mean = sum / Mathf.Max(outside, 1);
+        return outside > all / 20;
     }
 
-    // tint: linear colour, largest channel 1.
-    void Apply(Color tint, float level)
+    void FollowRoom(Color measured, float time)
     {
-        sun.color = sunColor * tint.gamma;
+        float dt = time - lastTime;
+        lastTime = time;
+
+        if (normal == 0)
+        {
+            // First measurement: this room is the normal one.
+            room = measured;
+            normal = Mathf.Max(Brightness(room), 0.005f);
+        }
+
+        // STEP 3: move a part k of the way to the new value, so the light does not flicker.
+        //     room += k (m - room)        k = 1 - e^(-dt / smoothSeconds)
+        room = Color.Lerp(room, measured, 1 - Mathf.Exp(-dt / smoothSeconds));
+
+        // STEP 5: level = brightness / normal.
+        // The normal room is the brightest one so far. It never gets darker: a dark room would become normal.
+        float brightness = Brightness(room);
+        if (brightness > normal) normal = Mathf.Lerp(normal, brightness, 1 - Mathf.Exp(-dt / NormalSeconds));
+        float level = Mathf.Clamp(brightness / normal, levelRange.x, levelRange.y);
+
+        // STEP 6: only the colour; the largest channel becomes 1.
+        Color tint = room / Mathf.Max(room.maxColorComponent, 1e-4f);
+
+        SetLights(level, tint);
+        Status = $"room light {level:F2} (room {brightness:F3}, normal {normal:F3})";
+    }
+
+    // STEP 4: relative luminance (standard ITU-R BT.709). The eye is most sensitive to green, least to blue.
+    static float Brightness(Color linear) => 0.2126f * linear.r + 0.7152f * linear.g + 0.0722f * linear.b;
+
+    // STEP 7: scene light = its own light * level * tint. Unity wants its colours gamma coded.
+    void SetLights(float level, Color tint)
+    {
         sun.intensity = sunIntensity * level;
+        sun.color = sunColor * tint.gamma;
         RenderSettings.ambientLight = (ambient * tint * level).gamma;
         RenderSettings.reflectionIntensity = Mathf.Clamp01(reflections * level);
-    }
-
-    // Mean linear colour of every 16th pixel outside the screen quad (grown 15% to skip the bezel glow).
-    public static bool RoomColour(byte[] px, int w, int h, float[] quad, out Color mean)
-    {
-        var q = new Vector2[4];
-        Vector2 centre = Vector2.zero;
-        for (int i = 0; i < 4; i++) { q[i] = new Vector2(quad[2 * i], quad[2 * i + 1]); centre += q[i] / 4; }
-        for (int i = 0; i < 4; i++) q[i] = centre + (q[i] - centre) * 1.15f;
-        Vector3 sum = Vector3.zero; int n = 0, total = 0;
-        for (int y = 8; y < h; y += 16)
-            for (int x = 8; x < w; x += 16)
-            {
-                total++;
-                bool inside = true;  // corners are clockwise on the image: inside = right of all 4 edges
-                for (int e = 0; e < 4 && inside; e++)
-                {
-                    Vector2 a = q[e], d = q[(e + 1) % 4] - a;
-                    inside = d.x * (y - a.y) - d.y * (x - a.x) >= 0;
-                }
-                if (inside) continue;
-                int i = (y * w + x) * 4;
-                sum += new Vector3(Mathf.GammaToLinearSpace(px[i] / 255f), Mathf.GammaToLinearSpace(px[i + 1] / 255f), Mathf.GammaToLinearSpace(px[i + 2] / 255f));
-                n++;
-            }
-        mean = n > 0 ? new Color(sum.x / n, sum.y / n, sum.z / n) : Color.black;
-        return n > total / 20;  // the screen fills the picture: too little room visible
     }
 }
