@@ -377,3 +377,12 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - Stable: leaving out any one photo f 1314-1316 (the 12-photo session: 1281-1315); two halves 1315 and 1314.
 - Old snapshots: marker error 1.39 px (before 1.47); marker-less mode the same as before (edge 0.55 px, 16 of 18 live frames).
 - App built with it, report table filled. Still to repeat with it: the measurements (snapshots, recordings, latency).
+
+# 29- Snapshots with the final calibration (2026-12-30, 17:24-17:26, stabilization off)
+
+22 snapshots (18 with markers, 4 marker-less), eye 37-51 cm away. No new R recordings or L latency yet.
+- Screen corners: 61 corners, mean 0.88, rms 1.02, max 2.58 px (before 1.90 rms, 8 corners). Markers 0.6-1.5 px.
+- Parallax: 6 spheres, rms 0.6, max 0.8 mm. Marker-less: found in all 17 photos, corners 0.5-1.3 px; 4 of 4 live frames.
+- Evaluation scripts fixed: largest marker per ID (composite mode shows small copies), corner searched only on the 8 mm black frame,
+  corners next to a reflection skipped, no parallax check in composite mode, distortion used in the marker-less check.
+- 17:24:49 rejected: marker 12 hidden by a reflection, the ChArUco board on the desk supplied its own ID 12. Keep the board out of view.

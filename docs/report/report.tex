@@ -31,10 +31,10 @@ Perspective-n-Point; the camera centre in window coordinates drives an off-axis 
 frustum) projection that we build by hand in Unity. The rendered window image is either shown on the
 monitor itself (true fish-tank mode, so the raw camera video already looks right) or warped by a
 homography onto the screen quadrilateral in the camera image and blended into the live video. A
-constant-velocity Kalman filter stabilises the eye position. The final board calibration reaches 0.14\,px RMS. Measured with an interim calibration, the
+constant-velocity Kalman filter stabilises the eye position. The final board calibration reaches 0.14\,px RMS. The
 system runs at the camera's 30\,fps with 10--12\,ms processing per frame; the projected virtual
-screen corners lie 1.9\,px (RMS) from the true corners, virtual objects appear on the screen within
-0.5\,mm of the parallax formula, the eye jitter is a few tenths of a millimetre, and the
+screen corners lie 1.0\,px (RMS) from the true corners, virtual objects appear on the screen within
+0.8\,mm of the parallax formula, the eye jitter is a few tenths of a millimetre, and the
 flash-to-frame latency is 155\,ms, most of which we attribute to the phone-to-computer video link.
 \end{abstract}
 
@@ -178,7 +178,7 @@ board corners and views.
 $f_x$ and $f_y$ came out 2.3\,\% apart and $k_3=0.13$. On real screen snapshots this model gave
 7.9--9.5\,px marker reprojection error, while square pixels without distortion gave 1.3\,px: with few
 views the free model had overfit (Sec.~\ref{sec:lessons}). The script now fixes the aspect ratio
-($f_x=f_y$) and $k_3=0$. The measurements of Sec.~\ref{sec:eval} use the first interim model of Table~\ref{tab:calib}.
+($f_x=f_y$) and $k_3=0$. Jitter and latency in Sec.~\ref{sec:eval} were measured with the first interim model of Table~\ref{tab:calib}.
 
 \textbf{Focal length check.} The screen's own markers are a flat target too, so we also calibrate from
 snapshots of the running system (\texttt{focal\_from\_snapshots.py}). Ten snapshots with strong side angles and 7--8
@@ -552,23 +552,25 @@ $f_x=f_y$, no distortion & 1.3\\
 
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
-All measurements except the marker-less check (interim model 2) use the fullscreen build on the M1 with interim model 1 of
-Table~\ref{tab:calib} and with optical stabilisation still on. The final focal length is 1.75 times larger, so if the lens was the same on that day, the true eye distances and
-the jitter in mm are up to that factor larger than stated; errors in pixels are measured directly.
+All measurements use the fullscreen build on the M1. Screen corners, parallax and the marker-less check use the final
+calibration with optical stabilisation off (18 snapshots with markers and 4 without, eye distance 37--51\,cm, up to 33$^\circ$ from the screen normal).
+Jitter, frame rate and latency were recorded earlier with interim model 1 and optical stabilisation on; the final focal length
+is 1.75 times larger, so distances and jitter in mm of Table~\ref{tab:jitter} may be up to that factor larger than stated.
 
 \textbf{Screen-corner reprojection error.} As required, we project the virtual screen corners
 $(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
 true screen corner is the outer corner of the white quiet-zone tile at a corner marker (the tile
 touches the screen edge); we find it in the image by Otsu thresholding a patch and taking the
-extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over six snapshots with
-strong side angles (eye $x$ from $-206$ to $+122$\,mm), the eight measurable corners give
-\textbf{mean 1.75\,px, RMS 1.90\,px, maximum 2.9\,px} in the $1920\times1080$ image. The marker
-corners themselves are fitted with 1.1--2.0\,px RMS.
+extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over 17 snapshots (eye $x$ from $-249$ to
+$+209$\,mm), 61 corners give \textbf{mean 0.88\,px, RMS 1.02\,px, maximum 2.6\,px} in the $1920\times1080$ image; with the interim
+model it was 1.90\,px RMS on 8 corners. Three corners were skipped because a window reflection covers the black frame next to them. The marker
+corners themselves are fitted with 0.6--1.5\,px RMS. The application rejected the 18th snapshot: a reflection hid one screen marker, and
+the ChArUco board on the desk, which shares its dictionary, supplied the same ID.
 
-\textbf{Parallax.} The same snapshots show the depth spheres on the monitor. We detect each sphere by colour,
+\textbf{Parallax.} In fish-tank mode the snapshots show the depth spheres on the monitor. We detect each sphere by colour,
 map its image centre to the screen plane with the estimated pose, and compare it with the parallax formula of
-Sec.~\ref{sec:offaxis}. Spheres that the formula puts partly behind a marker tile or beyond the screen edge are skipped. The five remaining
-positions (Table~\ref{tab:parallax}) agree within \textbf{0.5\,mm (RMS 0.4\,mm)}. The pose is used on
+Sec.~\ref{sec:offaxis}. Spheres that the formula puts partly behind a marker tile or beyond the screen edge are skipped. The six remaining
+positions (Table~\ref{tab:parallax}) agree within \textbf{0.8\,mm (RMS 0.6\,mm)}. The pose is used on
 both sides, so this checks the rendering chain and not the absolute accuracy of the eye position.
 
 \begin{table}[h]
@@ -581,11 +583,12 @@ both sides, so this checks the rendering chain and not the absolute accuracy of 
 \toprule
 Sphere (depth) & eye $\vect e_W$ & measured & formula\\
 \midrule
-red (10\,cm) & $(-2,-74,178)$ & $(-52.0,-74.7)$ & $(-51.8,-74.4)$\\
-yellow (50\,cm) & $(122,-53,172)$ & $(91.3,-54.9)$ & $(91.1,-54.8)$\\
-red (10\,cm) & $(61,65,158)$ & $(-25.1,-21.0)$ & $(-25.3,-20.5)$\\
-yellow (50\,cm) & $(61,65,158)$ & $(46.9,34.9)$ & $(46.5,34.9)$\\
-blue (2\,m) & $(61,65,158)$ & $(62.8,60.5)$ & $(62.6,60.8)$\\
+yellow (50\,cm) & $(122,-85,393)$ & $(68.7,-74.7)$ & $(68.3,-74.1)$\\
+red (10\,cm) & $(-54,131,353)$ & $(-74.7,-29.5)$ & $(-74.2,-29.1)$\\
+red (10\,cm) & $(167,113,385)$ & $(-29.6,-36.0)$ & $(-29.0,-35.8)$\\
+yellow (50\,cm) & $(167,113,385)$ & $(93.8,38.1)$ & $(94.5,38.1)$\\
+red (10\,cm) & $(-196,102,342)$ & $(-106.3,-34.6)$ & $(-106.1,-34.6)$\\
+yellow (50\,cm) & $(-196,102,342)$ & $(-116.8,36.7)$ & $(-116.1,36.3)$\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -594,7 +597,7 @@ blue (2\,m) & $(61,65,158)$ & $(62.8,60.5)$ & $(62.6,60.8)$\\
 \centering
 \includegraphics[width=\columnwidth]{figs/corners.jpg}
 \caption{Screen-corner check, zoomed: green = detected tile corner (true screen corner), red =
-projected virtual screen corner. The third crop lies at the image border and was excluded.}
+projected virtual screen corner. Errors from left to right: 0.4, 1.8 and 1.1\,px.}
 \label{fig:corners}
 \end{figure}
 
@@ -637,15 +640,14 @@ to the first camera frame whose mean brightness rises. Two runs (20 flashes) gav
 155\,ms, median 158\,ms, range 130--178\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
 link and frame read; rendering the response adds one display refresh (about 17\,ms).
 
-\textbf{Marker-less pose.} The reference is the marker pose from the same photo. In all 15 stored photos that show at
-least two screen corners the black frame was found, with the eye 0.6--3.3\,mm and the screen corners 1.1--2.4\,px from the
-reference. With only one corner in the picture (4 photos), two were reported as not found and two gave a wrong pose
-(31 and 125\,mm off). To test without markers and with occlusion, we replaced the screen content in the 15 photos and drew two arm-like
-shapes over different sides (120 images): the search was right in 101 and reported nothing in 19; following from a
-nearby pose was right in 107, wrong in 5 and lost in 8. In live use without markers we stored 18 frames
-(Fig.~\ref{fig:aquaphoto}). The search on each single frame, without the previous pose, found the screen in 15; the
-three misses have strong window reflections on the glass. In one of the 15, taken when the composite still had
-black bars, the top edge was wrong.
+\textbf{Marker-less pose.} The reference is the marker pose from the same photo. In all 17 new snapshots the black frame was
+found, with the screen corners 0.5--1.3\,px and the eye 0.4--5.8\,mm from the reference. Of 15 older photos with at least two screen
+corners in the picture, 14 were right and one was 25\,px off; with only one corner (4 photos), two were reported as not found and two were
+wrong. To test without markers and with occlusion, we replaced the screen content in these 32 photos and drew two arm-like
+shapes over different sides (256 images): the search was right in 231, wrong in 3 and reported nothing in 22; following from a
+nearby pose was right in 241, wrong in 7 and lost in 8. In live use without markers (Fig.~\ref{fig:aquaphoto}), the search on single
+frames found the screen in 15 of 18 frames with interim model 2 (the three misses have strong window reflections) and in all 4
+new frames with the final model.
 
 %==============================================================================
 \section{Limitations and Future Work}\label{sec:limits}
@@ -653,12 +655,12 @@ black bars, the top edge was wrong.
 \item \textbf{Latency.} 155\,ms, mostly from the phone video link as far as we can tell, is visible during fast
 motion. A wired webcam would cut it; the Kalman filter could also predict the eye ahead by the
 measured latency.
-\item \textbf{Calibration.} The measurements were made with an interim model; they should be repeated with
-the final calibration.
-\item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings at
+\item \textbf{Marker IDs.} Any other DICT\_4X4\_50 marker in view, such as the calibration board, can replace a hidden screen marker;
+the frame is then rejected. The board should be out of view.
+\item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings with the final calibration and at
 larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
 \item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. Strong reflections on
-the glass can hide the black frame. The live frames have no reference pose, and the frame size was fitted on the photos used for the check.
+the glass can hide the black frame. The live frames have no reference pose.
 \item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends
 them slightly near the image border. In composite mode, real objects in front of the screen do not occlude the
 virtual world.
@@ -667,8 +669,8 @@ virtual world.
 %==============================================================================
 \section{Conclusion}
 The system turns a laptop screen into a window onto a virtual world: in the measured snapshots the projected screen corners
-match the real ones with 1.9\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
-near and far objects show the predicted parallax within 0.5\,mm, at the camera's full 30\,fps. The system works both as a
+match the real ones with 1.0\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
+near and far objects show the predicted parallax within 0.8\,mm, at the camera's full 30\,fps. The system works both as a
 true fish-tank display and as a compositing AR pipeline. Source code, build instructions and
 the measurement scripts (\texttt{evaluate\_recordings.py}, \texttt{focal\_from\_snapshots.py}) are in the project repository.
 
