@@ -53,11 +53,11 @@ world, drawn so that it is geometrically consistent with the camera position.
 
 We implemented all six required stages (calibration, window model, monitor detection and pose, eye
 position, off-axis rendering, compositing), temporal filtering, the calibration scene and our own
-virtual world, plus three extensions: the true fish-tank mode, a phone camera, and virtual lighting that
-follows the room. This report
+virtual world, plus four extensions: the true fish-tank mode, a phone camera, virtual lighting that
+follows the room, and tracking without markers. This report
 describes the design (Sec.~\ref{sec:system}), the frames (Sec.~\ref{sec:frames}), every stage with
 its mathematics (Secs.~\ref{sec:calib}--\ref{sec:world}), the problems we met and fixed
-(Sec.~\ref{sec:lessons}), the evaluation (Sec.~\ref{sec:eval}) and the limitations
+(Sec.~\ref{sec:lessons}), the evaluation (Sec.~\ref{sec:eval}), the marker-less mode (Sec.~\ref{sec:markerless}) and the limitations
 (Sec.~\ref{sec:limits}).
 
 %==============================================================================
@@ -156,10 +156,17 @@ $H = W\cdot h_{px}/w_{px}$ (179.06\,mm for the fullscreen app); Sec.~\ref{sec:le
 \section{Camera Calibration}\label{sec:calib}
 
 We use a printed ChArUco board ($11\times8$ squares of 22\,mm, 13.2\,mm DICT\_4X4\_50 markers, A4) and our
-script \texttt{calibrate\_charuco.py}. Views are captured automatically when the detected corners are
+script \texttt{calibrate\_charuco.py} (Fig.~\ref{fig:calib}). Views are captured automatically when the detected corners are
 still ($<2$\,px motion, no blur) and new (mean distance $>35$\,px to all earlier views); the live RMS
 is shown, and saving requires at least 12 views. Calibration is done with exactly the demo settings
 (same app, resolution, fixed focus), because focus and zoom change $K$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/calibration.jpg}
+\caption{Two of the 30 photos of the final calibration, cropped, with the 70 detected ChArUco corners (green circles) on the A4 board.}
+\label{fig:calib}
+\end{figure}
 
 The pinhole model with radial--tangential distortion maps a point $\vect X_C=(X,Y,Z)\T$ to
 \begin{gather}
@@ -267,32 +274,6 @@ where $\pi$ is the full projection of Sec.~\ref{sec:calib}. The threshold is 30\
 recordings $\varepsilon$ stayed below 2.1\,px.
 The Unity camera is then placed at $(e_x, e_y, -e_z)$ in V. Its orientation is never changed: the
 image on a window depends only on the eye position, not on where the eye looks.
-
-\textbf{Marker-less mode (bonus, key M).} The markers can be switched off: the screen is then found by its
-black frame. In the screen plane $z=0$ we know seven edges: the four sides of the picture (bright inside, black
-outside) and the left, right and top outer sides of the black frame (black inside, metal rim outside), 8.1 and
-13.4\,mm further out. \emph{Search:} line segments are detected, and the bright side of a line tells which edges
-it can be. An image line $\vect l$ and the camera centre span a plane with normal $\vect n=K\T\vect l$, so for two
-parallel sides and one across
-\begin{equation}
-\vect d\sim\vect n_1\times\vect n_2,\quad \vect c\sim\vect d\times\vect n_3,\quad
-\vect n_i\T(R\vect X_i+\vect t)=0,\ i=1,2,3,
-\end{equation}
-where $\vect d$ and $\vect c$ are the directions along and across the parallel sides, i.e.\ two columns of $R$, and
-$\vect X_i$ is any point of side $i$; $\vect t$ follows from a $3\times3$ linear system. Each candidate pose is scored by
-the share of points on all seven edges that lie on an image edge with black on the correct side. \emph{Following:} from
-the previous pose every edge is re-measured along its normal every 5\,mm, and the pose is refined by Gauss--Newton with
-Tukey weights. A side that is hidden or outside the picture only removes measurements (Fig.~\ref{fig:markerless}).
-Following takes about 3\,ms per frame; the 90\,ms search runs in the background when tracking is lost and once per second.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figs/markerless.jpg}
-\caption{Marker-less pose drawn as the screen edges (green) and the outer edges of the black frame (yellow). Left: real
-photo; the markers in it serve only as reference. Right: another photo with the screen content replaced and two
-synthetic arms over the frame.}
-\label{fig:markerless}
-\end{figure}
 
 %==============================================================================
 \section{Off-Axis Projection}\label{sec:offaxis}
@@ -433,7 +414,7 @@ a soft edge of width $\phi=0.004$. Inverse mapping leaves no holes.
 If the pose is lost for more than 0.3\,s, the raw video is shown. The markers stay drawn on the
 monitor, so tracking continues while the composite is displayed; the warp then covers them in the output.
 The 16:9 video fills the 16:10 monitor and loses 5\,\% on the left and right. Fitting it with black bars made
-the marker-less mode take the edge of a bar for the edge of the screen.
+the marker-less mode (Sec.~\ref{sec:markerless}) take the edge of a bar for the edge of the screen.
 
 \textbf{True fish-tank mode (bonus).} In the default mode the off-axis render is shown on the monitor
 itself, driven by the tracked camera, with the markers drawn on top. The raw camera video then
@@ -488,7 +469,7 @@ $(0,0,450)$ and $(200,60,350)$\,mm in W, without the markers. These are renders,
 \includegraphics[width=0.325\textwidth]{figs/live_right.jpg}\hfill
 \includegraphics[width=0.325\textwidth]{figs/live_composite.jpg}
 \caption{Frames of the tracked camera with the aquarium, final calibration, cropped. Left and centre: fish-tank mode without markers, the screen is
-tracked by its black frame alone (eye $(-168,118,410)$ and $(99,120,423)$\,mm). Right: composite mode with markers; the monitor shows the
+tracked by its black frame alone (Sec.~\ref{sec:markerless}; eye $(-168,118,410)$ and $(99,120,423)$\,mm). Right: composite mode with markers; the monitor shows the
 camera video with the aquarium warped into the screen region (a bystander's face is blurred).}
 \label{fig:aquaphoto}
 \end{figure*}
@@ -552,7 +533,7 @@ $f_x=f_y$, no distortion & 1.3\\
 
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
-All measurements use the fullscreen build on the M1. Screen corners, parallax and the marker-less check use the final
+All measurements use the fullscreen build on the M1. Screen corners, parallax and the marker-less results (Sec.~\ref{sec:markerless}) use the final
 calibration with optical stabilisation off (18 snapshots with markers and 4 without, eye distance 37--51\,cm, up to 33$^\circ$ from the screen normal).
 Jitter, frame rate and latency were recorded earlier with interim model 1 and optical stabilisation on; the final focal length
 is 1.75 times larger, so distances and jitter in mm of Table~\ref{tab:jitter} may be up to that factor larger than stated.
@@ -640,7 +621,35 @@ to the first camera frame whose mean brightness rises. Two runs (20 flashes) gav
 155\,ms, median 158\,ms, range 130--178\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
 link and frame read; rendering the response adds one display refresh (about 17\,ms).
 
-\textbf{Marker-less pose.} The reference is the marker pose from the same photo. In all 17 new snapshots the black frame was
+%==============================================================================
+\section{Marker-Less Tracking (Bonus)}\label{sec:markerless}
+The last extension came after the marker-based system was complete. Key M switches the markers off: the screen is then found by its
+black frame. In the screen plane $z=0$ we know seven edges: the four sides of the picture (bright inside, black
+outside) and the left, right and top outer sides of the black frame (black inside, metal rim outside), 8.1 and
+13.4\,mm further out. \par\textbf{Search.} Line segments are detected, and the bright side of a line tells which edges
+it can be. An image line $\vect l$ and the camera centre span a plane with normal $\vect n=K\T\vect l$, so for two
+parallel sides and one across
+\begin{equation}
+\vect d\sim\vect n_1\times\vect n_2,\quad \vect c\sim\vect d\times\vect n_3,\quad
+\vect n_i\T(R\vect X_i+\vect t)=0,\ i=1,2,3,
+\end{equation}
+where $\vect d$ and $\vect c$ are the directions along and across the parallel sides, i.e.\ two columns of $R$, and
+$\vect X_i$ is any point of side $i$; $\vect t$ follows from a $3\times3$ linear system. Each candidate pose is scored by
+the share of points on all seven edges that lie on an image edge with black on the correct side. \par\textbf{Following.} From
+the previous pose every edge is re-measured along its normal every 5\,mm, and the pose is refined by Gauss--Newton with
+Tukey weights. A side that is hidden or outside the picture only removes measurements (Fig.~\ref{fig:markerless}).
+Following takes about 3\,ms per frame; the 90\,ms search runs in the background when tracking is lost and once per second.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/markerless.jpg}
+\caption{Marker-less pose drawn as the screen edges (green) and the outer edges of the black frame (yellow). Left: real
+photo; the markers in it serve only as reference. Right: another photo with the screen content replaced and two
+synthetic arms over the frame.}
+\label{fig:markerless}
+\end{figure}
+
+\textbf{Results.} The reference is the marker pose from the same photo. In all 17 new snapshots the black frame was
 found, with the screen corners 0.5--1.3\,px and the eye 0.4--5.8\,mm from the reference. Of 15 older photos with at least two screen
 corners in the picture, 14 were right and one was 25\,px off; with only one corner (4 photos), two were reported as not found and two were
 wrong. To test without markers and with occlusion, we replaced the screen content in these 32 photos and drew two arm-like
