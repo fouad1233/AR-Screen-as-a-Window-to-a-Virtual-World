@@ -253,6 +253,32 @@ recordings $\varepsilon$ stayed below 2.1\,px.
 The Unity camera is then placed at $(e_x, e_y, -e_z)$ in V. Its orientation is never changed: the
 image on a window depends only on the eye position, not on where the eye looks.
 
+\textbf{Marker-less mode (bonus, key M).} The markers can be switched off: the screen is then found by its
+black frame. In the screen plane $z=0$ we know seven edges: the four sides of the picture (bright inside, black
+outside) and the left, right and top outer sides of the black frame (black inside, metal rim outside), 8.1 and
+13.4\,mm further out. \emph{Search:} line segments are detected, and the bright side of a line tells which edges
+it can be. An image line $\vect l$ and the camera centre span a plane with normal $\vect n=K\T\vect l$, so for two
+parallel sides and one across
+\begin{equation}
+\vect d\sim\vect n_1\times\vect n_2,\quad \vect c\sim\vect d\times\vect n_3,\quad
+\vect n_i\T(R\vect X_i+\vect t)=0,\ i=1,2,3,
+\end{equation}
+where $\vect d$ and $\vect c$ are the directions along and across the parallel sides, i.e.\ two columns of $R$, and
+$\vect X_i$ is any point of side $i$; $\vect t$ follows from a $3\times3$ linear system. Each candidate pose is scored by
+the share of points on all seven edges that lie on an image edge with black on the correct side. \emph{Following:} from
+the previous pose every edge is re-measured along its normal every 5\,mm, and the pose is refined by Gauss--Newton with
+Tukey weights. A side that is hidden or outside the picture only removes measurements (Fig.~\ref{fig:markerless}).
+Following takes about 3\,ms per frame; the 90\,ms search runs in the background when tracking is lost and once per second.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/markerless.jpg}
+\caption{Marker-less pose drawn as the screen edges (green) and the outer edges of the black frame (yellow). Left: real
+photo; the markers in it serve only as reference. Right: the same kind of photo with the screen content replaced and two
+synthetic arms over the frame.}
+\label{fig:markerless}
+\end{figure}
+
 %==============================================================================
 \section{Off-Axis Projection}\label{sec:offaxis}
 
@@ -592,6 +618,13 @@ to the first camera frame whose mean brightness rises. Two runs (20 flashes) gav
 155\,ms, median 158\,ms, range 130--178\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
 link and frame read; rendering the response adds one display refresh (about 17\,ms).
 
+\textbf{Marker-less pose.} The reference is the marker pose from the same photo. In all 15 stored photos that show at
+least two screen corners the black frame was found, with the eye 0.6--3.3\,mm and the screen corners 1.1--2.4\,px from the
+reference. With only one corner in the picture (4 photos), two were reported as not found and two gave a wrong pose
+(31 and 125\,mm off). To test without markers and with occlusion, we replaced the screen content in the 15 photos and drew two arm-like
+shapes over different sides (120 images): the search was right in 101 and reported nothing in 19; following from a
+nearby pose was right in 107, wrong in 5 and lost in 8.
+
 %==============================================================================
 \section{Limitations and Future Work}\label{sec:limits}
 \begin{itemize}
@@ -602,8 +635,8 @@ measured latency.
 ChArUco calibration with more tilted views will replace it.
 \item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings at
 larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
-\item \textbf{Markers.} The on-screen markers cover part of the window; a marker-less screen
-detector would remove them. Tracking needs at least two visible markers.
+\item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. It was checked on
+stored photos, not yet in a live session, and the frame size was fitted on the same photos.
 \item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends
 them slightly near the image border. In composite mode, real objects in front of the screen do not occlude the
 virtual world.
