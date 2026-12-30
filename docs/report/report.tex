@@ -11,8 +11,6 @@
 \usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric}
 \usepackage[hidelinks]{hyperref}
 
-% Values that change after the final ChArUco calibration are marked like this.
-\newcommand{\tbd}[1]{\textcolor{red}{#1}}
 \newcommand{\vect}[1]{\mathbf{#1}}
 \newcommand{\T}{^{\mathsf{T}}}
 
@@ -33,7 +31,7 @@ Perspective-n-Point; the camera centre in window coordinates drives an off-axis 
 frustum) projection that we build by hand in Unity. The rendered window image is either shown on the
 monitor itself (true fish-tank mode, so the raw camera video already looks right) or warped by a
 homography onto the screen quadrilateral in the camera image and blended into the live video. A
-constant-velocity Kalman filter stabilises the eye position. With the interim calibration the
+constant-velocity Kalman filter stabilises the eye position. The final board calibration reaches 0.14\,px RMS. Measured with an interim calibration, the
 system runs at the camera's 30\,fps with 10--12\,ms processing per frame; the projected virtual
 screen corners lie 1.9\,px (RMS) from the true corners, virtual objects appear on the screen within
 0.5\,mm of the parallax formula, the eye jitter is a few tenths of a millimetre, and the
@@ -68,7 +66,7 @@ its mathematics (Secs.~\ref{sec:calib}--\ref{sec:world}), the problems we met an
 \textbf{Hardware.} MacBook Air M1 (13.3'' screen, $2560\times1600$\,px, visible area
 $286.5\times179$\,mm), a Samsung Galaxy S26 phone as camera, connected over USB with our PhoneCam app, which
 publishes the picture as the \emph{OBS Virtual Camera} ($1920\times1080$, landscape, focus fixed at
-50\,cm, stabilisation off).
+50\,cm, optical and digital stabilisation off).
 
 \textbf{Software.} Unity~6 (URP) for rendering and application logic (C\#), OpenCV~4.12~\cite{opencv} for
 vision. The OpenCV-for-Unity asset could not be obtained, so we wrote our own native binding: a
@@ -157,9 +155,9 @@ $H = W\cdot h_{px}/w_{px}$ (179.06\,mm for the fullscreen app); Sec.~\ref{sec:le
 %==============================================================================
 \section{Camera Calibration}\label{sec:calib}
 
-We use a printed ChArUco board ($11\times8$ squares of 50\,mm, 30\,mm DICT\_4X4\_50 markers) and our
+We use a printed ChArUco board ($11\times8$ squares of 22\,mm, 13.2\,mm DICT\_4X4\_50 markers, A4) and our
 script \texttt{calibrate\_charuco.py}. Views are captured automatically when the detected corners are
-still ($<2$\,px motion, no blur) and new (mean distance $>50$\,px to all earlier views); the live RMS
+still ($<2$\,px motion, no blur) and new (mean distance $>35$\,px to all earlier views); the live RMS
 is shown, and saving requires at least 12 views. Calibration is done with exactly the demo settings
 (same app, resolution, fixed focus), because focus and zoom change $K$.
 
@@ -188,25 +186,35 @@ visible markers gave $f=1308$\,px, not 753: the marker error of these frames fal
 1.1--1.7\,px, and a fit on one half of the frames gives 1.3--1.6\,px on the other half. The older snapshots
 (near-frontal, or at most five markers) fit both values almost equally well, so they could not reveal this. The cause is either too few tilted
 board views, for which focal length and distance trade off, or a different phone lens. The
-application now uses the second interim model; a final board calibration with the lens fixed and strongly tilted views will
-replace it.
+second interim model comes from this check.
+
+\textbf{Final calibration.} Two new board sessions stayed at 1.24--1.30\,px. Letting the image centre move from photo
+to photo, on top of a curved board, lowers the error from about 1.1 to 0.45\,px, with shifts of 20--40\,px: the phone's
+\emph{optical} image stabilisation was on and moved the lens. With it off, a flat-board fit still gave 0.55\,px, because the paper is not flat. The board has the
+same shape in every photo, so we estimate its corner positions $\vect X_j$ together with the
+camera~\cite{strobl11} (\texttt{calibrateCameraRO}):
+\begin{equation}
+\min_{K,\vect d,R_i,\vect t_i,\vect X_j}\ \sum_{i,j}\big\|\vect u_{ij}-\pi(K,\vect d,R_i\vect X_j+\vect t_i)\big\|^2 .
+\end{equation}
+With 29 views (tilt 15--49$^\circ$) this gives \textbf{RMS 0.14\,px} (target $<0.5$\,px), a paper uneven by 1.2\,mm and $f=1315$\,px,
+within 0.6\,\% of the value from the screen markers. Leaving out any one view changes $f$ by at most about 2\,px.
 
 \begin{table}[h]
 \centering
 \caption{Intrinsics ($1920\times1080$)}
 \label{tab:calib}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{1.7pt}
 \begin{tabular}{@{}lcccl@{}}
 \toprule
  & free fit & interim 1 & interim 2 & final \\
- & (board) & (Sec.~\ref{sec:eval}) & (markers) & \\
+ & (board) & (Sec.~\ref{sec:eval}) & (markers) & (board) \\
 \midrule
-$f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & 1308, 1308 & \tbd{--} \\
-$c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & 946, 536 & \tbd{--} \\
-$k_1,k_2,k_3$ & 0.100, $-$0.287, 0.129 & 0, 0, 0 & 0, 0, 0 & \tbd{--} \\
-$p_1,p_2$ & $-$0.005, 0.004 & 0, 0 & 0, 0 & \tbd{--} \\
-RMS & 0.38\,px & -- & 1.30\,px & \tbd{--} \\
+$f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & 1308, 1308 & 1315, 1315 \\
+$c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & 946, 536 & 958, 544 \\
+$k_1,k_2,k_3$ & 0.100, $-$0.287, 0.129 & 0, 0, 0 & 0, 0, 0 & 0.072, $-$0.120, 0 \\
+$p_1,p_2$ & $-$0.005, 0.004 & 0, 0 & 0, 0 & 0.001, $-$0.001 \\
+RMS & 0.38\,px & -- & 1.30\,px & 0.14\,px \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -545,8 +553,8 @@ $f_x=f_y$, no distortion & 1.3\\
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
 All measurements except the marker-less check (interim model 2) use the fullscreen build on the M1 with interim model 1 of
-Table~\ref{tab:calib}; they will be repeated after the final
-calibration. If its focal length was already wrong on that day, the true eye distances and the jitter in mm are up to 1.7 times larger than stated; errors in pixels are measured directly.
+Table~\ref{tab:calib} and with optical stabilisation still on. The final focal length is 1.75 times larger, so if the lens was the same on that day, the true eye distances and
+the jitter in mm are up to that factor larger than stated; errors in pixels are measured directly.
 
 \textbf{Screen-corner reprojection error.} As required, we project the virtual screen corners
 $(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
@@ -645,8 +653,8 @@ black bars, the top edge was wrong.
 \item \textbf{Latency.} 155\,ms, mostly from the phone video link as far as we can tell, is visible during fast
 motion. A wired webcam would cut it; the Kalman filter could also predict the eye ahead by the
 measured latency.
-\item \textbf{Calibration.} The reported numbers use an interim model (no distortion); a final
-ChArUco calibration with more tilted views will replace it.
+\item \textbf{Calibration.} The measurements were made with an interim model; they should be repeated with
+the final calibration.
 \item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings at
 larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
 \item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. Strong reflections on
@@ -660,7 +668,7 @@ virtual world.
 \section{Conclusion}
 The system turns a laptop screen into a window onto a virtual world: in the measured snapshots the projected screen corners
 match the real ones with 1.9\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
-near and far objects show the predicted parallax within 0.5\,mm, at the camera's full 30\,fps. The absolute eye distance depends on the focal length, which the final calibration must still confirm. The system works both as a
+near and far objects show the predicted parallax within 0.5\,mm, at the camera's full 30\,fps. The system works both as a
 true fish-tank display and as a compositing AR pipeline. Source code, build instructions and
 the measurement scripts (\texttt{evaluate\_recordings.py}, \texttt{focal\_from\_snapshots.py}) are in the project repository.
 
@@ -670,6 +678,8 @@ the measurement scripts (\texttt{evaluate\_recordings.py}, \texttt{focal\_from\_
 \bibitem{opencv} G.~Bradski, ``The OpenCV library,'' \emph{Dr.\ Dobb's J.\ Softw.\ Tools}, 2000.
 \bibitem{zhang00} Z.~Zhang, ``A flexible new technique for camera calibration,'' \emph{IEEE
 Trans.\ Pattern Anal.\ Mach.\ Intell.}, vol.~22, no.~11, pp.~1330--1334, 2000.
+\bibitem{strobl11} K.~H.~Strobl and G.~Hirzinger, ``More accurate pinhole camera calibration with
+imperfect planar target,'' in \emph{Proc.\ ICCV Workshops}, 2011, pp.~1068--1075.
 \bibitem{aruco} S.~Garrido-Jurado, R.~Mu\~noz-Salinas, F.~J.~Madrid-Cuevas, and M.~J.~Mar\'in-Jim\'enez,
 ``Automatic generation and detection of highly reliable fiducial markers under occlusion,''
 \emph{Pattern Recognit.}, vol.~47, no.~6, pp.~2280--2292, 2014.

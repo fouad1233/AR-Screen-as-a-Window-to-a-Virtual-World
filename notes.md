@@ -370,3 +370,10 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - f agrees with the value from the on-screen markers (1308.3), found in another way.
 - Leaving out any one photo: f 1281-1315, cy 553-583. For the final numbers take 20+ photos, also at the left and bottom edge of the picture.
 - Marker-less mode with the new values: edge error in the live frames 0.65 -> 0.54 px.
+
+# 28- Final calibration: 0.14 px, f 1315
+
+30 photos (29 with all corners), tilt 15-49 deg: RMS 0.139 px, f 1315.5, c (958, 544), flat board 0.55 px, paper uneven by 1.2 mm.
+- Stable: leaving out any one photo f 1314-1316 (the 12-photo session: 1281-1315); two halves 1315 and 1314.
+- Old snapshots: marker error 1.39 px (before 1.47); marker-less mode the same as before (edge 0.55 px, 16 of 18 live frames).
+- App built with it, report table filled. Still to repeat with it: the measurements (snapshots, recordings, latency).
