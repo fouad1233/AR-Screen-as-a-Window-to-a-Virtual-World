@@ -185,7 +185,7 @@ Composite mode, every frame:
 3. Homography camera px -> window UV from the 4 corners (ab_find_homography = cv::findHomography).
 4. Shader, per output pixel: p = H [x, y, 1]; inside 0..1 -> window image, else camera frame;
    soft edge (featherUv). Pose lost > 0.3 s -> camera frame only.
-5. Output = camera video letterboxed on the monitor; on-screen markers stay drawn on top (GUI.depth),
+5. Output = camera video fills the monitor (5 % cut off left and right, no black bars: they confused the M mode); on-screen markers stay drawn on top (GUI.depth),
    so tracking still works and the camera sees the markers, which the warp then covers.
 Limitation: homography maps straight edges; lens distortion bends the real bezel slightly near the image edges.
 

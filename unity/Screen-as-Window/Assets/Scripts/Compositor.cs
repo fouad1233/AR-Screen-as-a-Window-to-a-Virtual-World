@@ -76,8 +76,9 @@ public class Compositor : MonoBehaviour
         GUI.depth = 10;  // behind the markers (-10); set on every event, Unity sorts scripts by it
         if (!composite || cameraFrame == null || Event.current.type != EventType.Repaint) return;
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.blackTexture);
-        // Camera video letterboxed into the screen.
-        float scale = Mathf.Min((float)Screen.width / cameraFrame.width, (float)Screen.height / cameraFrame.height);
+        // Camera video fills the whole screen; the 16:9 video loses 5 % on the left and right of a 16:10 screen.
+        // No black bars: the marker-less tracker would take the edge of a bar for the edge of the screen.
+        float scale = Mathf.Max((float)Screen.width / cameraFrame.width, (float)Screen.height / cameraFrame.height);
         float w = cameraFrame.width * scale, h = cameraFrame.height * scale;
         Graphics.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), cameraFrame, material);
     }
