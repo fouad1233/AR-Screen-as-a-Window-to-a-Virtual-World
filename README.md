@@ -77,6 +77,7 @@ The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Came
 |---|---|
 | C | fish-tank ↔ composite mode |
 | Tab | calibration scene (tunnel, grid, spheres at 10 / 50 / 200 cm) ↔ aquarium |
+| P | markers: drawn on the screen (default) ↔ printed paper frame (`print_markers/print_markers.pdf`, A3 at 100 %) |
 | O | aquarium light: matched to the room (default) ↔ fixed |
 | H | hide / show the status text |
 | R | start / stop recording tracking to CSV |

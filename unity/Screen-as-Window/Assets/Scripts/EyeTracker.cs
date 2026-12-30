@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Fish-tank mode: the (phone) camera sits at the viewer's eye and looks at the screen.
-// Each new frame: find the on-screen markers -> solvePnP -> eye position in W ->
+// Each new frame: find the markers (on the screen, or on the printed paper frame around it: P key) -> solvePnP -> eye position in W ->
 // move this camera there, so OffAxisProjection renders the view from that eye.
 [RequireComponent(typeof(ScreenMarkerOverlay))]
 public class EyeTracker : MonoBehaviour
@@ -17,6 +17,7 @@ public class EyeTracker : MonoBehaviour
     public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
     public string calibrationPath = "../../camera_calibration/camera_calibration.json";  // Editor only; a build reads StreamingAssets
+    public string paperPath = "../../print_markers/print_markers.json";  // same; written by helper_tools/make_print_markers.py
     public bool showStatus = true;  // H key toggles (hide it for the video)
 
     [Header("Kalman filter (see KalmanFilter3D.cs)")]
@@ -38,7 +39,8 @@ public class EyeTracker : MonoBehaviour
     // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
     IntPtr capture;
     ScreenMarkerOverlay overlay;
-    Dictionary<int, Vector3[]> markerCornersW;
+    Dictionary<int, Vector3[]> markerCornersW, paperCornersW;
+    bool paper;  // P key: false = markers drawn on the screen (IDs 10-17), true = printed frame (IDs 0-7), nothing drawn
     double[] K = new double[9], dist = new double[5];
     int calWidth, calHeight;
     bool kScaled;
@@ -75,7 +77,9 @@ public class EyeTracker : MonoBehaviour
     void Start()
     {
         overlay = GetComponent<ScreenMarkerOverlay>();
-        markerCornersW = overlay.MarkerCornersW();
+        paperCornersW = LoadPaperFrame(Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), paperPath)
+                                                            : Path.Combine(Application.streamingAssetsPath, "print_markers.json"));
+        SetMarkers(false);
         // The macOS build (Build > macOS Fullscreen App) copies the calibration into StreamingAssets.
         LoadCalibration(Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), calibrationPath)
                                              : Path.Combine(Application.streamingAssetsPath, "camera_calibration.json"));
@@ -92,6 +96,27 @@ public class EyeTracker : MonoBehaviour
             return;
         }
         Debug.Log($"EyeTracker: opened camera {index} ({cameraName})");
+    }
+
+    // Both layouts are in W, so the pose, the projection and the composite work the same with either.
+    void SetMarkers(bool usePaper)
+    {
+        paper = usePaper;
+        overlay.show = !paper;
+        markerCornersW = paper ? paperCornersW : overlay.MarkerCornersW();
+    }
+
+    static Dictionary<int, Vector3[]> LoadPaperFrame(string path)
+    {
+        var frame = new Dictionary<int, Vector3[]>();
+        foreach (Match m in Regex.Matches(File.ReadAllText(path), "\"id\"\\s*:\\s*(\\d+)\\s*,\\s*\"corners_mm\"\\s*:\\s*([-\\d.eE,\\s\\[\\]]+)"))
+        {
+            MatchCollection v = Regex.Matches(m.Groups[2].Value, @"-?\d+(\.\d+)?([eE][-+]?\d+)?");  // 4 corners x (x, y, z)
+            float F(int i) => float.Parse(v[i].Value, System.Globalization.CultureInfo.InvariantCulture);
+            frame[int.Parse(m.Groups[1].Value)] = new[] { new Vector3(F(0), F(1), F(2)), new Vector3(F(3), F(4), F(5)), new Vector3(F(6), F(7), F(8)), new Vector3(F(9), F(10), F(11)) };
+        }
+        Debug.Log($"EyeTracker: paper frame, {frame.Count} markers");
+        return frame;
     }
 
     // The JSON has nested arrays, which JsonUtility can't read, so pull the numbers out with a regex.
@@ -120,6 +145,7 @@ public class EyeTracker : MonoBehaviour
         if (!Application.isEditor && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Application.Quit();
         if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) record = !record;
         if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame) saveSnapshot = true;
+        if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame) SetMarkers(!paper);
         if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) showStatus = !showStatus;
         appFps = Mathf.Lerp(appFps, 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.05f);
         if (record && csv == null) StartRecording();
@@ -129,7 +155,7 @@ public class EyeTracker : MonoBehaviour
         if (Screen.width != gameViewW || Screen.height != gameViewH)  // e.g. fullscreen toggled during Play
         {
             gameViewW = Screen.width; gameViewH = Screen.height;
-            markerCornersW = overlay.MarkerCornersW();
+            SetMarkers(paper);
         }
         ArucoBridge.ab_camera_size(capture, out int w, out int h);
         if (w == 0) { status = $"camera open, waiting for the first frame ({Time.time:F0} s)"; return; }
@@ -186,7 +212,7 @@ public class EyeTracker : MonoBehaviour
         int markers = obj.Count / 12;
         float now = Time.realtimeSinceStartup;
         if (markers < 2)  // ponytail: 2+ markers for a stable pose
-        { status = $"{markers} screen markers visible, camera {w}x{h} @ {fps:F0} fps"; Log(now, markers, "markers"); return; }
+        { status = $"{markers} {(paper ? "paper" : "screen")} markers visible, camera {w}x{h} @ {fps:F0} fps"; Log(now, markers, "markers"); return; }
         float[] objArr = obj.ToArray(), imgArr = img.ToArray();
         if (ArucoBridge.ab_solve_pnp(objArr, imgArr, objArr.Length / 3, K, dist, rvec, tvec) == 0)
         { status = "solvePnP failed"; Log(now, markers, "pnp"); return; }
@@ -232,7 +258,7 @@ public class EyeTracker : MonoBehaviour
         Log(now, markers, used ? "ok" : "gate", eyeW, reproj, filtered);
 
         transform.position = new Vector3(filtered.x, filtered.y, -filtered.z);  // W -> Unity: flip z
-        status = $"{markers} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps, app {appFps:F0} fps, processing {procMs:F1} ms\n" +
+        status = $"{markers} {(paper ? "paper" : "screen")} markers, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps, app {appFps:F0} fps, processing {procMs:F1} ms\n" +
                  $"jitter (last 60): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm | " +
                  $"rejected: reprojection {rejectedReprojection}, gate {rejectedGate}" + (csv != null ? " | REC" : "");
     }

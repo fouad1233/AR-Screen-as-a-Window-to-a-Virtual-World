@@ -19,6 +19,8 @@ def load(date):
                 (w-Q-M, -h+Q+M), (-M/2, -h+Q+M), (-w+Q, -h+Q+M), (-w+Q, M/2)]  # IDs 10-17
         obj, img = [], []
         for m in j["markers"]:
+            if not 10 <= m["id"] <= 17:  # printed frame
+                continue
             x, y = tops[m["id"] - 10]
             obj += [[x, y, 0], [x+M, y, 0], [x+M, y-M, 0], [x, y-M, 0]]
             img += np.reshape(m["corners_px"], (4, 2)).tolist()

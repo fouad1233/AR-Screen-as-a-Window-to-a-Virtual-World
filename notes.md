@@ -314,3 +314,11 @@ To film it, lock exposure and white balance in PhoneCam (AE lock, AWB lock).
 - RoomLight runs in LateUpdate, so it always comes after EyeTracker. (The order was not the cause: both orders worked.)
 - The status text shows "room light level (room, normal)".
 - Player tests in batch mode always have a 640x480 window: the marker layout is then wrong and every pose is rejected.
+
+# 23- Paper frame in the app (P key)
+
+- P switches between the on-screen markers (IDs 10-17) and the printed frame (IDs 0-7, nothing drawn on the screen).
+  Corners come from print_markers/print_markers.json (MacBuild copies it into the app). Both are in W, the rest is unchanged.
+- Tested in a built player with synthetic images of the PDF: eye found within 1 mm. Not tested with a real print yet.
+- Paper on card sits in front of the glass. Measure card + paper thickness, set PAPER_Z_MM in make_print_markers.py,
+  run it and rebuild (the PDF does not change). If ignored, the window edges shift by thickness * tan(view angle).

@@ -213,7 +213,7 @@ quiet-zone tile of 4\,mm whose outer edge touches the screen edge (Fig.~\ref{fig
 $q=4$, $m=30$ and $w=W/2$, $h=H/2$, the top-left corners of the black squares are at
 $x\in\{-w+q,\,-m/2,\,w-q-m\}$, $y\in\{h-q,\,m/2,\,-h+q+m\}$, and the four corners of each marker
 in W follow by adding $m$. Markers are drawn at $\text{pxPerMm}=w_{px}/W$, so their physical size
-is exact. A printed paper frame (IDs 0--7) is also supported for screens that cannot show markers.
+is exact. Key P switches to a printed A3 frame around the screen (IDs 0--7, 45\,mm), which leaves the whole window free; so far it is tested only with synthetic images.
 
 \textbf{Detection.} OpenCV's \texttt{ArucoDetector} with sub-pixel corner refinement returns the four
 corners of each visible marker. When the camera films its own composited output, smaller nested

@@ -41,6 +41,8 @@ public static class MacBuild
         Directory.CreateDirectory(streaming);
         File.Copy(Path.GetFullPath("../../camera_calibration/camera_calibration.json"),
                   Path.Combine(streaming, "camera_calibration.json"), true);
+        File.Copy(Path.GetFullPath("../../print_markers/print_markers.json"),
+                  Path.Combine(streaming, "print_markers.json"), true);
 
         // macOS silently denies the camera to an app without NSCameraUsageDescription. Editing Info.plist
         // breaks the signature, so sign again (ad hoc).
