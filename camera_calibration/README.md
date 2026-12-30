@@ -31,10 +31,12 @@ python camera_calibration/calibrate_charuco.py 0    # another camera index
 The result overwrites `camera_calibration/camera_calibration.json`. Every view is also saved as a photo in
 `camera_calibration/views/<date>/` (not in git); pass that folder instead of the camera index to calibrate again from it.
 
-The RMS of each view is printed. Views worse than twice the median are dropped, then single corners farther than
-4 sigma; the RMS before that is kept in the JSON (`rms_without_outlier_removal_px`). If all views are equally bad,
-dropping cannot help. Usual causes: optical stabilization is on (PhoneCam: Image > Optical stabilization, on by default; it
-shifts the image centre by 20-40 px from photo to photo, RMS 1.2 px), or the board is not flat (simulated: 2 mm of bulge gives 0.8-0.9 px RMS and f about 2 % too small).
+The RMS of each view is printed and views worse than twice the median are dropped. Then the shape of the paper is estimated
+together with the camera (`cv2.calibrateCameraRO`), because paper is never perfectly flat: this needs at least 10 photos that show
+**all 70 corners**. The JSON keeps the RMS for a perfectly flat board too (`rms_flat_board_all_views_px`).
+
+If the RMS stays high, check that optical stabilization is off (PhoneCam: Image > Optical stabilization, on by default): it
+shifts the image centre by 20-40 px from photo to photo, RMS 1.2 px.
 
 For custom settings, create and run a calibrator from Python:
 

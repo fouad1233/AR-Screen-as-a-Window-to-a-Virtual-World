@@ -3,8 +3,8 @@
     "type": "ChArUco",
     "squares_x": 11,
     "squares_y": 8,
-    "square_length_mm": 50.0,
-    "marker_length_mm": 30.0,
+    "square_length_mm": 22.0,
+    "marker_length_mm": 13.2,
     "dictionary": "DICT_4X4_50"
   },
   "image_size_px": {
@@ -13,14 +13,14 @@
   },
   "camera_matrix": [
     [
-      1308.25828354562,
+      1308.2449091188969,
       0.0,
-      945.6793238391538
+      946.8933015293935
     ],
     [
       0.0,
-      1308.25828354562,
-      535.5542198603214
+      1308.2449091188969,
+      559.9532094902903
     ],
     [
       0.0,
@@ -29,40 +29,15 @@
     ]
   ],
   "distortion_coefficients": [
-    0.0,
-    0.0,
-    0.0,
-    0.0,
+    0.06587700664745841,
+    -0.08885580425673542,
+    0.0014415832284633845,
+    -0.002161455461638837,
     0.0
   ],
-  "rms_reprojection_error_px": 1.3003151167065805,
-  "views_used": 10,
-  "calibrated_at_utc": "2026-12-29T19:30:01.656137+00:00",
-  "previous_fit": {
-    "camera_matrix": [
-      [
-        761.4159999821279,
-        0.0,
-        965.3140404030485
-      ],
-      [
-        0.0,
-        743.916645961414,
-        491.0927262812256
-      ],
-      [
-        0.0,
-        0.0,
-        1.0
-      ]
-    ],
-    "distortion_coefficients": [
-      0.100119753828068,
-      -0.28669263489310165,
-      -0.004874472505562729,
-      0.003930518310938869,
-      0.12894775213510554
-    ]
-  },
-  "note": "interim: from the on-screen markers in 10 snapshots (20261229), not from the ChArUco board"
+  "rms_reprojection_error_px": 0.16153069593804997,
+  "rms_flat_board_all_views_px": 0.6956605307609961,
+  "board_unevenness_mm": 1.8760849237442017,
+  "views_used": 11,
+  "calibrated_at_utc": "2026-12-30T14:16:37.131969+00:00"
 }

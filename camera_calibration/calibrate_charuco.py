@@ -266,9 +266,9 @@ class CharucoCalibrator:
                     cv2.LINE_AA,
                 )
                 if live_rms is None:
-                    rms_text, rms_color = "RMS: needs 3 views", (200, 200, 200)
+                    rms_text, rms_color = "RMS (flat board): needs 3 views", (200, 200, 200)
                 else:
-                    rms_text = f"RMS: {live_rms:.4f} px (target < 0.5)"
+                    rms_text = f"RMS (flat board): {live_rms:.4f} px, final is lower"
                     rms_color = (0, 220, 0) if live_rms < 0.5 else (0, 0, 255)
                 cv2.putText(
                     preview,
@@ -326,22 +326,28 @@ class CharucoCalibrator:
                 )
                 *_, errors = solve(object_views, image_views)
 
-            # Outlier corners (a finger, a reflection): farther off than 4 robust standard deviations.
-            _, K, distortion, rotations, translations, _ = solve(object_views, image_views)
-            distances = [
-                np.linalg.norm(cv2.projectPoints(o, r, t, K, distortion)[0] - p, axis=2).ravel()
-                for o, p, r, t in zip(object_views, image_views, rotations, translations)
-            ]
-            limit = 4 * np.median(np.concatenate(distances)) / 1.18  # median 2D distance = 1.18 sigma
-            keep = [d < limit if (d < limit).sum() >= self.min_corners else d >= 0 for d in distances]
-            dropped = sum(int((~k).sum()) for k in keep)
-            object_views = [o[k] for o, k in zip(object_views, keep)]
-            image_views = [p[k] for p, k in zip(image_views, keep)]
-            rms, camera_matrix, distortion, _, _, errors = solve(object_views, image_views)
+            rms, camera_matrix, distortion, *_ = solve(object_views, image_views)
+            board_height = None
+            print(f"\nPerfectly flat board: RMS {rms:.4f} px, f {camera_matrix[0, 0]:.1f} px")
+
+            # Paper is never perfectly flat. The board has the same shape in every photo, so its corners can be
+            # unknowns too ("releasing object" method, Strobl and Hirzinger 2011). Needs photos that show all corners.
+            corners = np.asarray(self.board.getChessboardCorners(), dtype=np.float32)
+            full = [p for p in image_views if len(p) == len(corners)]
+            if len(full) >= 10:
+                fixed = self.squares_x - 2  # last corner of the first row: together with the first and last corner it fixes the plane
+                rms, camera_matrix, distortion, _, _, shape = cv2.calibrateCameraRO(
+                    [corners.reshape(-1, 1, 3)] * len(full), full, image_size, fixed, np.eye(3), None,
+                    flags=CALIBRATION_FLAGS,
+                )
+                image_views = full
+                board_height = np.ptp(shape.reshape(-1, 3)[:, 2])
+                print(f"Real board shape ({len(full)} photos with all corners): RMS {rms:.4f} px, "
+                      f"f {camera_matrix[0, 0]:.1f} px, paper uneven by {board_height:.1f} mm")
+            else:
+                print(f"Board shape not estimated: only {len(full)} photos show all corners, 10 needed.")
         except cv2.error as exc:
             raise RuntimeError(f"OpenCV calibration failed: {exc}") from exc
-        print(f"Dropped {dropped} single corners. RMS with everything: {rms_all:.4f} px")
-
         result = {
             "board": {
                 "type": "ChArUco",
@@ -355,7 +361,8 @@ class CharucoCalibrator:
             "camera_matrix": camera_matrix.tolist(),
             "distortion_coefficients": distortion.reshape(-1).tolist(),
             "rms_reprojection_error_px": float(rms),
-            "rms_without_outlier_removal_px": float(rms_all),
+            "rms_flat_board_all_views_px": float(rms_all),
+            "board_unevenness_mm": None if board_height is None else float(board_height),
             "views_used": len(image_views),
             "calibrated_at_utc": datetime.now(timezone.utc).isoformat(),
         }
@@ -372,7 +379,7 @@ class CharucoCalibrator:
             print(
                 "Warning: RMS is at or above the target of 0.5 px, and no single view is to blame. "
                 "Usual causes: optical stabilization is on in PhoneCam (it moves the lens, so K changes in every "
-                "photo), or the board is not flat (2 mm of bulge gives about 0.8 px)."
+                "photo), or too few photos show the whole board to estimate its shape."
             )
 
     def run(self) -> None:

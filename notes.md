@@ -361,3 +361,12 @@ and no outlier views. Fits with extra freedom, board shape included:
 - The centre moves by 20-40 px (std) between photos: PhoneCam's "Optical stabilization" is on by default and moves the lens.
   "Digital stabilization" is a separate switch. A moving image during the readout would fit about as well (0.46 / 0.43).
 - Fix: switch Optical stabilization off for calibration AND demo, then calibrate again. Also glue the paper: it was lifted by up to 1-2 mm.
+
+# 27- Board calibration: 0.16 px
+
+Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image centre per photo no longer helps (0.68), so the lens stands still now.
+- Rest = paper not flat. The script now estimates the board's shape too (calibrateCameraRO, 11 photos with all corners): RMS 0.16 px, f 1308.2,
+  paper uneven by 1.9 mm. Simulated board with a bulge, true f 1308: 1281 -> 1308.0.
+- f agrees with the value from the on-screen markers (1308.3), found in another way.
+- Leaving out any one photo: f 1281-1315, cy 553-583. For the final numbers take 20+ photos, also at the left and bottom edge of the picture.
+- Marker-less mode with the new values: edge error in the live frames 0.65 -> 0.54 px.
