@@ -352,3 +352,12 @@ Check: helper_tools/evaluate_markerless.py (reference = markers in the same phot
   follow 107/120 right, 5 wrong, 8 not found.
 - All-black picture: often wrong or not found (no inner edge). The app's scenes are not black.
 - The frame size 8.1 / 13.4 mm was fitted on the same snapshots. Not tested live yet.
+
+# 26- Calibration error 1.2 px: optical stabilization
+
+Two board sessions (30 + 22 photos): RMS 1.30 and 1.24 px, f 1312 and 1266. The errors are smooth over the board, so no corner noise
+and no outlier views. Fits with extra freedom, board shape included:
+- nothing extra 1.14 / 1.07 px, own focal length per photo 0.95 / 0.91, own image centre per photo 0.47 / 0.44.
+- The centre moves by 20-40 px (std) between photos: PhoneCam's "Optical stabilization" is on by default and moves the lens.
+  "Digital stabilization" is a separate switch. A moving image during the readout would fit about as well (0.46 / 0.43).
+- Fix: switch Optical stabilization off for calibration AND demo, then calibrate again. Also glue the paper: it was lifted by up to 1-2 mm.

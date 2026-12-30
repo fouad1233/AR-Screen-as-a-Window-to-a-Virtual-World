@@ -371,7 +371,8 @@ class CharucoCalibrator:
         if rms >= 0.5:
             print(
                 "Warning: RMS is at or above the target of 0.5 px, and no single view is to blame. "
-                "Usual cause: the board is not flat (2 mm of bulge gives about 0.8 px). Glue it to something rigid."
+                "Usual causes: optical stabilization is on in PhoneCam (it moves the lens, so K changes in every "
+                "photo), or the board is not flat (2 mm of bulge gives about 0.8 px)."
             )
 
     def run(self) -> None:

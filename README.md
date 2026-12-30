@@ -40,7 +40,7 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 Print `print_markers/charuco_board_A4.pdf` at 100 % (11×8 squares of 22 mm, 13.2 mm markers, DICT_4X4_50; an A3
 version with 32 / 19.2 mm is next to it), check that both 100 mm bars are equal, and glue it to something flat. Use the camera
 exactly as in the demo: same app (PhoneCam → OBS Virtual Camera), 1920×1080 landscape, **fixed focus**
-(50 cm), stabilization off.
+(50 cm), **both stabilizations off** in PhoneCam (Optical and Digital; Optical is on by default and moves the lens).
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
