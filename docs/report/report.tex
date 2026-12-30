@@ -32,10 +32,10 @@ frustum) projection that we build by hand in Unity. The rendered window image is
 monitor itself (true fish-tank mode, so the raw camera video already looks right) or warped by a
 homography onto the screen quadrilateral in the camera image and blended into the live video. A
 constant-velocity Kalman filter stabilises the eye position. The final board calibration reaches 0.14\,px RMS. The
-system runs at the camera's 30\,fps with 10--12\,ms processing per frame; the projected virtual
+system runs at the camera's 30\,fps with 11--14\,ms processing per frame; the projected virtual
 screen corners lie 1.0\,px (RMS) from the true corners, virtual objects appear on the screen within
-0.8\,mm of the parallax formula, the eye jitter is a few tenths of a millimetre, and the
-flash-to-frame latency is 155\,ms, most of which we attribute to the phone-to-computer video link.
+0.8\,mm of the parallax formula, the eye jitter is 0.2\,mm at 30\,cm and 1.8\,mm at 58\,cm, and the
+flash-to-frame latency is 163\,ms, most of which we attribute to the phone-to-computer video link.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -185,7 +185,7 @@ board corners and views.
 $f_x$ and $f_y$ came out 2.3\,\% apart and $k_3=0.13$. On real screen snapshots this model gave
 7.9--9.5\,px marker reprojection error, while square pixels without distortion gave 1.3\,px: with few
 views the free model had overfit (Sec.~\ref{sec:lessons}). The script now fixes the aspect ratio
-($f_x=f_y$) and $k_3=0$. Jitter and latency in Sec.~\ref{sec:eval} were measured with the first interim model of Table~\ref{tab:calib}.
+($f_x=f_y$) and $k_3=0$.
 
 \textbf{Focal length check.} The screen's own markers are a flat target too, so we also calibrate from
 snapshots of the running system (\texttt{focal\_from\_snapshots.py}). Ten snapshots with strong side angles and 7--8
@@ -215,7 +215,7 @@ within 0.6\,\% of the value from the screen markers. Leaving out any one view ch
 \begin{tabular}{@{}lcccl@{}}
 \toprule
  & free fit & interim 1 & interim 2 & final \\
- & (board) & (Sec.~\ref{sec:eval}) & (markers) & (board) \\
+ & (board) & (board) & (markers) & (board) \\
 \midrule
 $f_x$, $f_y$ & 761.4, 743.9 & 752.7, 752.7 & 1308, 1308 & 1315, 1315 \\
 $c_x$, $c_y$ & 965.3, 491.1 & 965.3, 491.1 & 946, 536 & 958, 544 \\
@@ -271,7 +271,7 @@ reprojection RMS of its corners exceeds a threshold:
 \varepsilon = \sqrt{\tfrac1N\sum_i\big\|\vect u_i-\pi(R\vect X_i+\vect t)\big\|^2},\label{eq:reproj}
 \end{equation}
 where $\pi$ is the full projection of Sec.~\ref{sec:calib}. The threshold is 30\,px, so it only stops gross failures; in our
-recordings $\varepsilon$ stayed below 2.1\,px.
+recordings $\varepsilon$ stayed below 3\,px.
 The Unity camera is then placed at $(e_x, e_y, -e_z)$ in V. Its orientation is never changed: the
 image on a window depends only on the eye position, not on where the eye looks.
 
@@ -377,15 +377,15 @@ H=\begin{pmatrix}1&0\end{pmatrix},\qquad R_m=\sigma_m^2,\\
 \hat{\vect s}=\hat{\vect s}^-+\vect k\,\nu,\qquad P=(I-\vect kH)P^-.
 \end{gather}
 $\sigma_a=1000$\,mm/s$^2$ is the expected hand acceleration and $\sigma_m=(3,3,8)$\,mm the
-measurement noise (depth is the least accurate axis of PnP). The filter restarts after a 0.5\,s
+assumed measurement noise. The filter restarts after a 0.5\,s
 tracking gap. We also implemented an innovation gate, $d^2=\sum_{axes}\nu^2/S$, compared with a
 $\chi^2_3$ threshold, to drop single-frame outliers. With the guessed $\sigma_m$ it rejected good
 measurements and caused restarts, so it is disabled; only the reprojection check is active.
 
 \textbf{Justification.} A constant-velocity model has no steady-state lag for uniform motion,
-unlike exponential smoothing, which matters because the video link already adds 155\,ms of latency
-(Sec.~\ref{sec:eval}). The measured noise is small (0.1--0.2\,mm per axis), so we keep a high gain:
-the filter removes 20--30\,\% of the frame-to-frame steps while adding almost no lag. The filter was
+unlike exponential smoothing, which matters because the video link already adds 163\,ms of latency
+(Sec.~\ref{sec:eval}). At 30\,cm the measured noise is small (about 0.1\,mm per axis), so we keep a high gain:
+the filter removes 30--50\,\% of the frame-to-frame steps while adding almost no lag. The filter was
 also verified offline (\texttt{KalmanFilterCheck.cs}, synthetic data): still jitter
 8.9$\to$4.4\,mm, lag 5.5\,mm at 200\,mm/s, a real 200\,mm jump followed within 10 frames.
 
@@ -533,18 +533,17 @@ $f_x=f_y$, no distortion & 1.3\\
 
 %==============================================================================
 \section{Evaluation}\label{sec:eval}
-All measurements use the fullscreen build on the M1. Screen corners, parallax and the marker-less results (Sec.~\ref{sec:markerless}) use the final
-calibration with optical stabilisation off (18 snapshots with markers and 4 without, eye distance 37--51\,cm, up to 33$^\circ$ from the screen normal).
-Jitter, frame rate and latency were recorded earlier with interim model 1 and optical stabilisation on; the final focal length
-is 1.75 times larger, so distances and jitter in mm of Table~\ref{tab:jitter} may be up to that factor larger than stated.
+All measurements use the fullscreen build on the M1, the final calibration and optical stabilisation off. Screen corners, parallax and
+the marker-less results (Sec.~\ref{sec:markerless}) come from 18 snapshots with markers and 4 without, at eye distances of 37--51\,cm and up to 33$^\circ$ from the
+screen normal.
 
 \textbf{Screen-corner reprojection error.} As required, we project the virtual screen corners
 $(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
 true screen corner is the outer corner of the white quiet-zone tile at a corner marker (the tile
 touches the screen edge); we find it in the image by Otsu thresholding a patch and taking the
 extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over 17 snapshots (eye $x$ from $-249$ to
-$+209$\,mm), 61 corners give \textbf{mean 0.88\,px, RMS 1.02\,px, maximum 2.6\,px} in the $1920\times1080$ image; with the interim
-model it was 1.90\,px RMS on 8 corners. Three corners were skipped because a window reflection covers the black frame next to them. The marker
+$+209$\,mm), 61 corners give \textbf{mean 0.88\,px, RMS 1.02\,px, maximum 2.6\,px} in the $1920\times1080$ image; with interim
+model 1 it was 1.90\,px RMS on 8 corners. Three corners were skipped because a window reflection covers the black frame next to them. The marker
 corners themselves are fitted with 0.6--1.5\,px RMS. The application rejected the 18th snapshot: a reflection hid one screen marker, and
 the ChArUco board on the desk, which shares its dictionary, supplied the same ID.
 
@@ -582,43 +581,44 @@ projected virtual screen corner. Errors from left to right: 0.4, 1.8 and 1.1\,px
 \label{fig:corners}
 \end{figure}
 
-\textbf{Jitter.} Three 8--11\,s recordings with the phone held by hand (no tripod was available) at
-eye distances of 16--26\,cm. To separate tracking noise from the slow drift of the hand, jitter is
+\textbf{Jitter.} Four 4.5--8.3\,s recordings with the phone held by hand (no tripod was available) at
+eye distances of 28--58\,cm. To separate tracking noise from the slow drift of the hand, jitter is
 the RMS deviation from a 0.5\,s centred moving average; hand tremor remains, so the values are an
 upper bound on the tracking noise. The frame-to-frame step is the RMS change between consecutive
-frames.
+frames. ``Far sphere'' is the visible effect: the jitter of the 2\,m deep sphere in screen pixels (0.11\,mm).
 
 \begin{table}[h]
 \centering
 \caption{Eye jitter and processing time (hand-held, 30\,fps)}
 \label{tab:jitter}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}ccccc@{}}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}cccccc@{}}
 \toprule
-\multirow{2}{*}{$e_z$ (mm)} & marker & jitter raw$\to$filt. & step raw$\to$filt. & proc.\ (ms)\\
- & RMS (px) & (mm, 3D RMS) & (mm) & median / p95\\
+$e_z$ & marker & jitter raw$\to$filt. & step raw$\to$filt. & far sphere & proc.\\
+(mm) & RMS (px) & (mm, 3D RMS) & (mm) & (px) & (ms)\\
 \midrule
-159 & 1.99 & 0.21 $\to$ 0.22 & 0.15 $\to$ 0.12 & 10.2 / 10.7\\
-210 & 1.32 & 0.19 $\to$ 0.18 & 0.17 $\to$ 0.13 & 11.9 / 12.4\\
-262 & 1.55 & 0.26 $\to$ 0.23 & 0.26 $\to$ 0.18 & 11.4 / 12.0\\
+282 & 1.13 & 0.18 $\to$ 0.17 & 0.14 $\to$ 0.10 & 1.0 $\to$ 1.0 & 10.7\\
+303 & 1.10 & 0.21 $\to$ 0.18 & 0.19 $\to$ 0.13 & 1.3 $\to$ 1.2 & 12.4\\
+451 & 1.35 & 0.69 $\to$ 0.50 & 0.90 $\to$ 0.44 & 4.8 $\to$ 3.4 & 13.6\\
+582 & 2.10 & 2.59 $\to$ 1.84 & 3.63 $\to$ 1.75 & 17.7 $\to$ 12.5 & 12.8\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Raw tracking noise is already about 0.1\,mm per axis; a screen pixel is 0.11\,mm, and by the
-parallax formula an eye shift moves a far object on the screen by at most the same amount, so
-the remaining jitter is about one pixel at most and not visible. The filter cuts the frame-to-frame steps by
-20--30\,\%.
+At 30\,cm the picture moves by about one pixel, which is not visible. At 58\,cm far objects visibly shake. The noise there is mostly
+sideways (1.0 and 2.4\,mm raw in $x$ and $y$, 0.4\,mm in $z$): a small tilt error hardly changes a frontal image
+but moves the eye by the tilt times the distance. Only 4--6 markers were detected in the two far recordings; when their number
+changes at 58\,cm, the raw eye jumps by 5.3\,mm on average, against 2.7\,mm otherwise.
 
-\textbf{Frame rate.} The camera delivers 30\,fps and every frame was tracked (no rejected poses in
-the recordings). Detection, PnP, the reprojection check and the filter take 10--12\,ms per frame on
-the M1, well within the 33\,ms budget; rendering runs at about 390\,fps (no vsync,
+\textbf{Frame rate.} The camera delivers 30\,fps and every frame of the recordings was tracked (784 of 784). Detection, PnP, the
+reprojection check and the filter take 11--14\,ms per frame on
+the M1, well within the 33\,ms budget; rendering runs at about 400\,fps (no vsync,
 calibration scene) and at more than 100\,fps with the aquarium.
 
 \textbf{Latency.} Key L flashes the screen white ten times; the latency is the time from the flash
 to the first camera frame whose mean brightness rises. Two runs (20 flashes) gave \textbf{mean
-155\,ms, median 158\,ms, range 130--178\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
+163\,ms, median 160\,ms, range 149--189\,ms}. This covers display, exposure, the PhoneCam/USB/OBS
 link and frame read; rendering the response adds one display refresh (about 17\,ms).
 
 %==============================================================================
@@ -661,13 +661,12 @@ new frames with the final model.
 %==============================================================================
 \section{Limitations and Future Work}\label{sec:limits}
 \begin{itemize}
-\item \textbf{Latency.} 155\,ms, mostly from the phone video link as far as we can tell, is visible during fast
-motion. A wired webcam would cut it; the Kalman filter could also predict the eye ahead by the
-measured latency.
+\item \textbf{Latency.} 163\,ms, probably mostly from the phone video link, is visible during fast
+motion. The Kalman filter could predict the eye ahead by this time.
 \item \textbf{Marker IDs.} Any other DICT\_4X4\_50 marker in view, such as the calibration board, can replace a hidden screen marker;
 the frame is then rejected. The board should be out of view.
-\item \textbf{Jitter measurement.} Without a tripod, jitter includes hand tremor; recordings with the final calibration and at
-larger distances (50--80\,cm), where PnP noise grows roughly with $d^2$, are still needed.
+\item \textbf{Jitter at a distance.} Beyond about 45\,cm the sideways noise becomes visible. The filter uses the same $\sigma_m$ at every
+distance; it should grow with the distance.
 \item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. Strong reflections on
 the glass can hide the black frame. The live frames have no reference pose.
 \item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends

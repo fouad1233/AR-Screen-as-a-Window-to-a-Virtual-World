@@ -386,3 +386,14 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - Evaluation scripts fixed: largest marker per ID (composite mode shows small copies), corner searched only on the 8 mm black frame,
   corners next to a reflection skipped, no parallax check in composite mode, distortion used in the marker-less check.
 - 17:24:49 rejected: marker 12 hidden by a reflection, the ChArUco board on the desk supplied its own ID 12. Keep the board out of view.
+
+# 30- Jitter and latency with the final calibration (2026-12-30, 17:47, stabilization off)
+
+| eye z  | markers | marker reproj | jitter raw -> filt (mm) | step raw -> filt (mm) | far sphere on screen (px) | proc ms |
+| 282 mm | 8       | 1.13 px       | 0.18 -> 0.17            | 0.14 -> 0.10          | 1.0 -> 1.0                | 10.7    |
+| 303 mm | 7       | 1.10 px       | 0.21 -> 0.18            | 0.19 -> 0.13          | 1.3 -> 1.2                | 12.4    |
+| 451 mm | 5-6     | 1.35 px       | 0.69 -> 0.50            | 0.90 -> 0.44          | 4.8 -> 3.4                | 13.6    |
+| 582 mm | 4-6     | 2.10 px       | 2.59 -> 1.84            | 3.63 -> 1.75          | 17.7 -> 12.5              | 12.8    |
+- Far away the noise is sideways (x, y), not in depth: small tilt error x distance. Eye jumps when a marker appears or disappears.
+- Latency: 20 flashes, mean 163, median 160, range 149-189 ms.
+- Possible fix: let sigmaMeasurement grow with the distance.
