@@ -322,3 +322,11 @@ To film it, lock exposure and white balance in PhoneCam (AE lock, AWB lock).
 - Tested in a built player with synthetic images of the PDF: eye found within 1 mm. Not tested with a real print yet.
 - Paper on card sits in front of the glass. Measure card + paper thickness, set PAPER_Z_MM in make_print_markers.py,
   run it and rebuild (the PDF does not change). If ignored, the window edges shift by thickness * tan(view angle).
+
+# 24- New calibration board (A4 / A3)
+
+- helper_tools/make_charuco_board.py -> print_markers/charuco_board_A4.pdf (22 / 13.2 mm) and _A3.pdf (32 / 19.2 mm).
+  Same 11x8 DICT_4X4_50 legacy pattern as the old 50 mm board, taken from CharucoCalibrator, with a 100 mm bar along each side.
+- Simulated with true f = 1308 (A4, 16 views): tilted views 1307.8; nearly flat views 1292 (tilt matters most);
+  print 3 % too small 1308.7 (harmless); print stretched 1 % in one direction 1299 (bad: the two bars must be equal).
+- The report still describes the 50 mm board: update it with the new calibration.

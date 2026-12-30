@@ -37,14 +37,15 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 
 ## 1. Calibrate the camera
 
-Print the ChArUco board (11×8 squares, 50 mm squares, 30 mm markers, DICT_4X4_50). Use the camera
+Print `print_markers/charuco_board_A4.pdf` at 100 % (11×8 squares of 22 mm, 13.2 mm markers, DICT_4X4_50; an A3
+version with 32 / 19.2 mm is next to it), check that both 100 mm bars are equal, and glue it to something flat. Use the camera
 exactly as in the demo: same app (PhoneCam → OBS Virtual Camera), 1920×1080 landscape, **fixed focus**
 (50 cm), stabilization off.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r camera_calibration/requirements.txt
-python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, output='camera_calibration/camera_calibration.json').run()"
+python -c "from camera_calibration.calibrate_charuco import CharucoCalibrator as C; C(source=1, square_length_mm=22, marker_length_mm=13.2, output='camera_calibration/camera_calibration.json').run()"
 ```
 
 `source` is the OpenCV camera index (`python helper_tools/find_cameras.py` lists them). Views are taken
