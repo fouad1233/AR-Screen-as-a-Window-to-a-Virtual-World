@@ -18,7 +18,9 @@ def load(date):
         tops = [(-w+Q, h-Q), (-M/2, h-Q), (w-Q-M, h-Q), (w-Q-M, M/2),
                 (w-Q-M, -h+Q+M), (-M/2, -h+Q+M), (-w+Q, -h+Q+M), (-w+Q, M/2)]  # IDs 10-17
         obj, img = [], []
-        for m in j["markers"]:
+        # The largest marker of each ID, as in the app: composite mode shows smaller copies inside the video.
+        area = lambda m: cv2.contourArea(np.float32(m["corners_px"]).reshape(4, 2))
+        for m in {m["id"]: m for m in sorted(j["markers"], key=area)}.values():
             if not 10 <= m["id"] <= 17:  # printed frame
                 continue
             x, y = tops[m["id"] - 10]

@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT / "helper_tools"))
 from focal_from_snapshots import load
 
 LIB = ctypes.CDLL(str(ROOT / "unity/Screen-as-Window/Assets/Plugins/macOS/arucobridge.dylib"))
-K = np.array(json.load(open(ROOT / "camera_calibration/camera_calibration.json"))["camera_matrix"], float)
+CALIBRATION = json.load(open(ROOT / "camera_calibration/camera_calibration.json"))
+K, DIST = np.array(CALIBRATION["camera_matrix"], float), np.array(CALIBRATION["distortion_coefficients"], float)
 SIZE = np.float32([286.5, 179.0625, 8.1, 13.4])  # screen, black frame left/right and top (EyeTracker.cs)
 W, H = SIZE[0] / 2, SIZE[1] / 2
 CORNERS = np.float32([[-W, H, 0], [W, H, 0], [W, -H, 0], [-W, -H, 0]])
@@ -20,7 +21,7 @@ MAX_WRONG_PX = 12
 def find(picture, start=None):
     """start = None searches the whole picture, else (r, t) to follow from. -> r, t or None"""
     p = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-    rgba, k, dist, info = np.ascontiguousarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGBA)), K.copy(), np.zeros(5), np.zeros(4, np.float32)
+    rgba, k, dist, info = np.ascontiguousarray(cv2.cvtColor(picture, cv2.COLOR_BGR2RGBA)), K.copy(), DIST.copy(), np.zeros(4, np.float32)
     r, t = (np.zeros(3), np.zeros(3)) if start is None else (np.array(start[0], float).ravel(), np.array(start[1], float).ravel())
     ok = LIB.ab_find_screen(p(rgba), picture.shape[1], picture.shape[0], p(SIZE), p(k), p(dist), int(start is not None), p(r), p(t), p(info))
     return (r, t) if ok else None
@@ -31,7 +32,7 @@ def eye(r, t):
 
 
 def corners(r, t):
-    return cv2.projectPoints(CORNERS, np.float64(r), np.float64(t), K, None)[0][:, 0]
+    return cv2.projectPoints(CORNERS, np.float64(r), np.float64(t), K, DIST)[0][:, 0]
 
 
 def compare(pose, truth):
@@ -68,8 +69,11 @@ if __name__ == "__main__":
         _, obj, img, *_ = load(path[-19:-4])[0]
         if len(obj) < 8:
             continue
-        _, r, t = cv2.solvePnP(obj, img, K, None, flags=cv2.SOLVEPNP_SQPNP)
-        truth = cv2.solvePnPRefineLM(obj, img, K, None, r, t)
+        _, r, t = cv2.solvePnP(obj, img, K, DIST, flags=cv2.SOLVEPNP_SQPNP)
+        truth = cv2.solvePnPRefineLM(obj, img, K, DIST, r, t)
+        if np.abs(cv2.projectPoints(obj, *truth, K, DIST)[0][:, 0] - img).max() > 30:
+            print(f"  {path[-19:-4]}: markers do not fit together, no reference")
+            continue
         photo, quad = cv2.imread(path), corners(*truth)
         whole = np.mean([(0 < x < photo.shape[1]) and (0 < y < photo.shape[0]) for x, y in quad])
         px, mm = compare(find(photo), truth)

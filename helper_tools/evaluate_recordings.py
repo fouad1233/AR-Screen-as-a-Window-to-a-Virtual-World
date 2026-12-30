@@ -15,6 +15,8 @@ SPHERES = {  # WindowScene.unity, Near_100 / Mid_500 / Far_2000: position in V a
     "yellow 50 cm": ((0, -59.5, 500), 30, (22, 36)),
     "blue 2 m": ((80, 10.5, 2000), 100, (100, 130)),
 }
+# Snapshots in composite mode (key C): the spheres are inside the video there, so the parallax formula does not apply.
+COMPOSITE = {f"snapshot_20261230_{t}.png" for t in (172517, 172520, 172523, 172525, 172527, 172604, 172608, 172611)}
 
 
 def rms(x):
@@ -63,15 +65,21 @@ def snapshots(folder, date):
         K, dist = np.array(info["K"], float).reshape(3, 3), np.array(info["dist"], float)
         W, H = info["overlay_mm"][:2]
         model = marker_corners(info["overlay_mm"])
-        seen = {m["id"]: np.array(m["corners_px"], float).reshape(4, 2) for m in info["markers"] if m["id"] in model}
+        # Composite mode shows smaller copies of the markers inside the video: keep the largest of each ID, as the app does.
+        found = [(m["id"], np.array(m["corners_px"], np.float32).reshape(4, 2)) for m in info["markers"] if m["id"] in model]
+        seen = {i: c.astype(float) for i, c in sorted(found, key=lambda f: cv2.contourArea(f[1]))}
         if len(seen) < 2:
             continue
         obj, img = np.concatenate([model[i] for i in seen]), np.concatenate([seen[i] for i in seen])
         _, r, t = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
         project = lambda p: cv2.projectPoints(np.array(p, float).reshape(-1, 3), r, t, K, dist)[0].reshape(-1, 2)
+        fit = rms(np.linalg.norm(project(obj) - img, axis=1))
+        if fit > 30:  # same limit as in the app (EyeTracker.maxReprojectionPx)
+            print(f"{os.path.basename(path)}: rejected, marker rms {fit:.0f} px")
+            continue
         eye = (-cv2.Rodrigues(r)[0].T @ t).ravel()
         print(f"{os.path.basename(path)}: {len(seen)} markers, eye ({eye[0]:.0f}, {eye[1]:.0f}, {eye[2]:.0f}) mm, "
-              f"marker rms {rms(np.linalg.norm(project(obj) - img, axis=1)):.2f} px")
+              f"marker rms {fit:.2f} px")
         frame = cv2.imread(path)
         gray, hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         h, w = gray.shape
@@ -81,14 +89,31 @@ def snapshots(folder, date):
             u = project(corner)[0]
             if i not in seen or not (20 < u[0] < w - 20 and 20 < u[1] < h - 20):
                 continue
-            x0, y0 = int(u[0]) - 20, int(u[1]) - 20
-            _, white = cv2.threshold(gray[y0:y0 + 41, x0:x0 + 41], 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-            ys, xs = np.nonzero(white)
+            # Search only within 6 mm of the corner: the black frame is 8 mm wide, behind it the background can be bright.
+            corner = np.array(corner)
+            near = np.zeros((h, w), np.uint8)
+            cv2.fillConvexPoly(near, project(corner + [(-6, 6, 0), (6, 6, 0), (6, -6, 0), (-6, -6, 0)]).astype(np.int32), 1)
+            level, _ = cv2.threshold(gray[near > 0], 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            # The frame 3-6 mm outside the corner must be black. If not, a reflection hides the edge of the tile.
+            side = np.sign(corner)
+            frame_mask = near.copy()
+            cv2.fillConvexPoly(frame_mask, project([corner + side * (a, b, 0) for a, b in ((-9, -9), (3, -9), (3, 3), (-9, 3))]).astype(np.int32), 0)
+            if np.mean(gray[frame_mask > 0] > level) > 0.02:
+                print(f"    corner of marker {i}: skipped, reflection on the black frame")
+                continue
+            # The tile is the bright region around the point 2 mm inside the corner (its white border is 4 mm wide).
+            _, regions = cv2.connectedComponents(((gray > level) & (near > 0)).astype(np.uint8))
+            x, y = np.round(project(corner - 2 * side)[0]).astype(int)
+            if regions[y, x] == 0:
+                continue
+            ys, xs = np.nonzero(regions == regions[y, x])
             out = seen[i][k] - seen[i][(k + 2) % 4]  # outward diagonal of the marker
             best = np.argmax(xs * out[0] + ys * out[1])
-            corner_errors.append(np.hypot(xs[best] + x0 - u[0], ys[best] + y0 - u[1]))
+            corner_errors.append(np.hypot(xs[best] - u[0], ys[best] - u[1]))
             print(f"    corner of marker {i}: {corner_errors[-1]:.2f} px")
 
+        if os.path.basename(path) in COMPOSITE:
+            continue
         # Sphere centre in the picture -> point on the screen plane (mm), against the parallax formula.
         to_screen = np.linalg.inv(K @ np.column_stack([cv2.Rodrigues(r)[0][:, :2], t]))
         quad = np.zeros((h, w), np.uint8)
