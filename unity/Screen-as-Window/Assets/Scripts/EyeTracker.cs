@@ -29,7 +29,8 @@ public class EyeTracker : MonoBehaviour
     [Header("Kalman filter (see KalmanFilter3D.cs)")]
     public bool useKalman = true;
     public float sigmaAcceleration = 1000f;                   // mm/s^2: smaller = smoother, more lag
-    public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement (depth is noisier)
+    public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement, up to noiseDistanceMm from the screen
+    public float noiseDistanceMm = 300f;                      // farther away the sideways noise grows, see MeasurementNoise
 
     [Header("Outlier rejection")]
     public float foreignMarkerPx = 5f;    // worse fit than this: look for a marker that is not ours (e.g. on the calibration board) and drop it. Good frames stay below 3 px
@@ -249,7 +250,7 @@ public class EyeTracker : MonoBehaviour
         bool used = true;
         if (useKalman)
         {
-            used = kalman.Update(eyeW, dt, sigmaAcceleration, sigmaMeasurement, gate, maxRejectedInARow, out filtered);
+            used = kalman.Update(eyeW, dt, sigmaAcceleration, MeasurementNoise(eyeW.z), gate, maxRejectedInARow, out filtered);
             if (!used) rejectedGate++;
         }
         Log(now, markers, used ? "ok" : "gate", eyeW, reproj, filtered);
@@ -258,6 +259,16 @@ public class EyeTracker : MonoBehaviour
         status = $"{what}, eye W = ({filtered.x:F0}, {filtered.y:F0}, {filtered.z:F0}) mm, reprojection {reproj:F2} px, camera {w}x{h} @ {fps:F0} fps, app {appFps:F0} fps, processing {procMs:F1} ms\n" +
                  $"jitter (last 60): raw {Jitter(rawHistory, eyeW):F1} mm, filtered {Jitter(filteredHistory, filtered):F1} mm | " +
                  $"rejected: reprojection {rejectedReprojection}, gate {rejectedGate}" + (csv != null ? " | REC" : "");
+    }
+
+    // Kalman measurement noise at distance d from the screen:  sigma_xy(d) = sigma_xy * (d / d0)^3,  d0 = noiseDistanceMm.
+    // Why cubed: the markers shrink with 1/d, the tilt they show gets less certain with 1/d^2, and the eye sits d away from the
+    // screen, so sideways error = tilt error * d. Depth comes from the marker size and stays accurate: sigma_z is not scaled.
+    // Not below d0 (nothing to gain) and not above 2 d0 (the filter would get too slow).
+    Vector3 MeasurementNoise(float distance)
+    {
+        float s = Mathf.Pow(Mathf.Clamp(distance / noiseDistanceMm, 1f, 2f), 3);
+        return new Vector3(sigmaMeasurement.x * s, sigmaMeasurement.y * s, sigmaMeasurement.z);
     }
 
     // Marker-less pose into rvec/tvec. False while the screen is not found.
@@ -370,7 +381,7 @@ public class EyeTracker : MonoBehaviour
         Directory.CreateDirectory(folder);
         string path = Path.GetFullPath(Path.Combine(folder, $"eye_{DateTime.Now:yyyyMMdd_HHmmss}.csv"));
         csv = new StreamWriter(path);
-        csv.WriteLine($"# sigmaA={sigmaAcceleration} sigmaM={sigmaMeasurement} gate={gate} maxRejected={maxRejectedInARow} maxReprojPx={maxReprojectionPx} useKalman={useKalman}");
+        csv.WriteLine($"# sigmaA={sigmaAcceleration} sigmaM={sigmaMeasurement} noiseDistance={noiseDistanceMm} gate={gate} maxRejected={maxRejectedInARow} maxReprojPx={maxReprojectionPx} useKalman={useKalman}");
         csv.WriteLine("time_s,markers,raw_x,raw_y,raw_z,reproj_px,gate_d2,reason,filt_x,filt_y,filt_z,proc_ms,app_fps");
         Debug.Log($"EyeTracker: recording to {path}");
     }
