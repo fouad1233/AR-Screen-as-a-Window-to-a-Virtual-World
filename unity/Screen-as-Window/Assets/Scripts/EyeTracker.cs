@@ -32,6 +32,7 @@ public class EyeTracker : MonoBehaviour
     public Vector3 sigmaMeasurement = new Vector3(3, 3, 8);   // mm per PnP measurement (depth is noisier)
 
     [Header("Outlier rejection")]
+    public float foreignMarkerPx = 5f;    // worse fit than this: look for a marker that is not ours (e.g. on the calibration board) and drop it. Good frames stay below 3 px
     public float maxReprojectionPx = 4f;  // RMS reprojection error of the marker corners; worse poses are dropped (0 = off). ponytail: 4 px measured worst good case (Game view strip), lower if a true-fullscreen build fixes it
     // Kalman innovation gate, chi-square 3 dof (16 = ~0.1% false rejections), 0 = off.
     // ponytail: off until sigmaMeasurement is measured (still recording); with a guessed sigma it drops good measurements.
@@ -314,15 +315,11 @@ public class EyeTracker : MonoBehaviour
         if (markers < 2)  // ponytail: 2+ markers for a stable pose
         { status = $"{markers} {(target == Target.Paper ? "paper" : "screen")} markers visible, camera {w}x{h} @ {fps:F0} fps"; Log(now, markers, "markers"); return false; }
         float[] objArr = obj.ToArray(), imgArr = img.ToArray();
-        if (ArucoBridge.ab_solve_pnp(objArr, imgArr, objArr.Length / 3, K, dist, rvec, tvec) == 0)
-        { status = "solvePnP failed"; Log(now, markers, "pnp"); return false; }
-
-        // Reprojection error: project the marker corners with the found pose, compare with the detections.
-        var proj = new float[imgArr.Length];
-        ArucoBridge.ab_project_points(objArr, objArr.Length / 3, rvec, tvec, K, dist, proj);
-        double sq = 0;
-        for (int i = 0; i < proj.Length; i++) sq += (proj[i] - imgArr[i]) * (proj[i] - imgArr[i]);
-        reproj = (float)Math.Sqrt(sq / (proj.Length / 2));
+        // Pose and its reprojection error (px). Markers that don't fit the others are left out.
+        var used = new int[markers];
+        reproj = ArucoBridge.ab_solve_markers(objArr, imgArr, markers, foreignMarkerPx, K, dist, used, rvec, tvec);
+        if (reproj < 0) { status = "solvePnP failed"; Log(now, markers, "pnp"); return false; }
+        markers = System.Linq.Enumerable.Sum(used);
         return true;
     }
 

@@ -8,8 +8,11 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/objdetect/aruco_detector.hpp>
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace {
 cv::aruco::ArucoDetector& Detector()
@@ -24,9 +27,14 @@ cv::aruco::ArucoDetector& Detector()
 
 cv::Mat CameraMatrix(const double* K) { return cv::Mat(3, 3, CV_64F, const_cast<double*>(K)); }
 cv::Mat DistCoeffs(const double* dist) { return cv::Mat(1, 5, CV_64F, const_cast<double*>(dist)); }
+
+struct MarkerPose { double rvec[3], tvec[3]; double rms = 1e9; };
 }
 
 extern "C" {
+
+void ab_project_points(const float* objectPoints, int n, const double* rvec, const double* tvec,
+                       const double* K, const double* dist, float* imagePoints);
 
 // Finds DICT_4X4_50 markers. bottomUp = 1 for Unity textures (first row = bottom).
 // Writes ids[i] and corners[i*8 .. i*8+7] = 4 corners in pixels (top-left origin),
@@ -70,6 +78,62 @@ int ab_solve_pnp(const float* objectPoints, const float* imagePoints, int n,
     std::memcpy(rvec, r.ptr<double>(), 3 * sizeof(double));
     std::memcpy(tvec, t.ptr<double>(), 3 * sizeof(double));
     return 1;
+}
+
+// Pose from whole markers (4 corners each), ignoring markers that do not belong to the target: another print with
+// the same dictionary (the calibration board) can show the ID of a hidden screen marker.
+// used[i] = 1 for the markers that stay, 0 for the dropped ones. Returns the reprojection RMS in px, or -1 without a pose.
+float ab_solve_markers(const float* objectPoints, const float* imagePoints, int markers, float maxRmsPx,
+                       const double* K, const double* dist, int* used, double* rvec, double* tvec)
+{
+    // Pose of the chosen markers and its error: rms = sqrt( 1/N * sum |u_i - project(R X_i + t)|^2 )
+    auto solve = [&](const std::vector<int>& chosen) {
+        std::vector<float> obj, img;
+        for (int m : chosen)
+        {
+            obj.insert(obj.end(), objectPoints + m * 12, objectPoints + m * 12 + 12);
+            img.insert(img.end(), imagePoints + m * 8, imagePoints + m * 8 + 8);
+        }
+        MarkerPose pose;
+        int n = (int)chosen.size() * 4;
+        if (!ab_solve_pnp(obj.data(), img.data(), n, K, dist, pose.rvec, pose.tvec)) return pose;
+        std::vector<float> projected(n * 2);
+        ab_project_points(obj.data(), n, pose.rvec, pose.tvec, K, dist, projected.data());
+        double sum = 0;
+        for (int i = 0; i < n * 2; i++) sum += (projected[i] - img[i]) * (projected[i] - img[i]);
+        pose.rms = std::sqrt(sum / n);
+        return pose;
+    };
+
+    // 1) All markers together. On a good frame this fits and nothing else runs.
+    std::vector<int> all(markers);
+    for (int m = 0; m < markers; m++) all[m] = m;
+    MarkerPose first = solve(all), best = first;
+    std::vector<int> kept = all;
+
+    // 2) Bad fit: leave out each marker in turn and drop the one without which the rest fits best.
+    //    Repeat until it fits. At least 3 must stay: with fewer it is unclear which one is wrong.
+    while (best.rms > maxRmsPx && kept.size() > 3)
+    {
+        std::vector<int> bestKept;
+        best = MarkerPose();
+        for (int m : kept)
+        {
+            std::vector<int> rest;
+            for (int other : kept) if (other != m) rest.push_back(other);
+            MarkerPose pose = solve(rest);
+            if (bestKept.empty() || pose.rms < best.rms) { best = pose; bestKept = rest; }
+        }
+        kept = bestKept;
+    }
+
+    // 3) Still bad: not a problem of single markers. Return the pose of all, the caller checks its error.
+    if (best.rms > maxRmsPx) { best = first; kept = all; }
+    if (best.rms >= 1e9) return -1;
+    for (int m = 0; m < markers; m++) used[m] = std::count(kept.begin(), kept.end(), m) > 0;
+    std::memcpy(rvec, best.rvec, sizeof best.rvec);
+    std::memcpy(tvec, best.tvec, sizeof best.tvec);
+    return (float)best.rms;
 }
 
 // Rotation vector -> 3x3 rotation matrix (row-major).

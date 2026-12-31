@@ -15,8 +15,9 @@ SPHERES = {  # WindowScene.unity, Near_100 / Mid_500 / Far_2000: position in V a
     "yellow 50 cm": ((0, -59.5, 500), 30, (22, 36)),
     "blue 2 m": ((80, 10.5, 2000), 100, (100, 130)),
 }
-# Snapshots in composite mode (key C): the spheres are inside the video there, so the parallax formula does not apply.
-COMPOSITE = {f"snapshot_20261230_{t}.png" for t in (172517, 172520, 172523, 172525, 172527, 172604, 172608, 172611)}
+# Snapshots without a parallax check. 172449: the app of that day rejected the frame (foreign marker), so the screen still showed
+# the view of an earlier eye. The others are in composite mode (key C), where the spheres are inside the video.
+NO_PARALLAX = {f"snapshot_20261230_{t}.png" for t in (172449, 172517, 172520, 172523, 172525, 172527, 172604, 172608, 172611)}
 
 
 def rms(x):
@@ -75,10 +76,23 @@ def snapshots(folder, date):
         seen = {i: c.astype(float) for i, c in sorted(found, key=lambda f: cv2.contourArea(f[1]))}
         if len(seen) < 2:
             continue
-        obj, img = np.concatenate([model[i] for i in seen]), np.concatenate([seen[i] for i in seen])
-        _, r, t = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
+
+        def pose(ids):  # (error in px, r, t) from these markers
+            obj, img = np.concatenate([model[i] for i in ids]), np.concatenate([seen[i] for i in ids])
+            _, r, t = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
+            return rms(np.linalg.norm(cv2.projectPoints(obj, r, t, K, dist)[0].reshape(-1, 2) - img, axis=1)), r, t
+
+        fit, r, t = pose(seen)
+        # A marker that is not on the screen (calibration board on the desk) spoils the fit: drop it, as the app does (ab_solve_markers).
+        # ponytail: one marker only; the app repeats this for more.
+        if fit > 5 and len(seen) > 3:
+            wrong = min(seen, key=lambda i: pose([j for j in seen if j != i])[0])
+            without = pose([j for j in seen if j != wrong])
+            if without[0] <= 5:
+                fit, r, t = without
+                del seen[wrong]
+                print(f"{os.path.basename(path)}: marker {wrong} is not on the screen, dropped")
         project = lambda p: cv2.projectPoints(np.array(p, float).reshape(-1, 3), r, t, K, dist)[0].reshape(-1, 2)
-        fit = rms(np.linalg.norm(project(obj) - img, axis=1))
         if fit > 30:  # same limit as in the app (EyeTracker.maxReprojectionPx)
             print(f"{os.path.basename(path)}: rejected, marker rms {fit:.0f} px")
             continue
@@ -117,7 +131,7 @@ def snapshots(folder, date):
             corner_errors.append(np.hypot(xs[best] - u[0], ys[best] - u[1]))
             print(f"    corner of marker {i}: {corner_errors[-1]:.2f} px")
 
-        if os.path.basename(path) in COMPOSITE:
+        if os.path.basename(path) in NO_PARALLAX:
             continue
         # Sphere centre in the picture -> point on the screen plane (mm), against the parallax formula.
         to_screen = np.linalg.inv(K @ np.column_stack([cv2.Rodrigues(r)[0][:, :2], t]))

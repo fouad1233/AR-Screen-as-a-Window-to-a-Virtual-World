@@ -17,6 +17,11 @@ public static class ArucoBridge
     [DllImport(Lib)] public static extern int ab_solve_pnp(float[] objectPoints, float[] imagePoints, int n,
                                                            double[] K, double[] dist, double[] rvec, double[] tvec);
 
+    // Pose from whole markers (12 object, 8 image numbers each). If they don't fit within maxRmsPx, drops the markers
+    // that belong to something else (used[i] = 0). Returns the reprojection RMS (px), -1 without a pose.
+    [DllImport(Lib)] public static extern float ab_solve_markers(float[] objectPoints, float[] imagePoints, int markers, float maxRmsPx,
+                                                                 double[] K, double[] dist, int[] used, double[] rvec, double[] tvec);
+
     [DllImport(Lib)] public static extern void ab_rodrigues(double[] rvec, double[] R);
 
     [DllImport(Lib)] public static extern void ab_project_points(float[] objectPoints, int n, double[] rvec, double[] tvec,

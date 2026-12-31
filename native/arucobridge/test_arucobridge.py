@@ -77,4 +77,23 @@ Hm = np.zeros(9)
 assert lib.ab_find_homography(ptr(src, F), ptr(img, F), len(src), ptr(Hm, D)) == 1
 Hp, _ = cv2.findHomography(src, img)
 assert np.allclose(Hm.reshape(3, 3) / Hm[8], Hp / Hp[2, 2], atol=1e-6)
+# Foreign markers: 1 or 2 screen markers are replaced by the same IDs somewhere else (the calibration board on the desk).
+lib.ab_solve_markers.restype = ctypes.c_float
+rng, eye, found = np.random.default_rng(1), np.array([-100., 40., 450.]), {}
+all_ids, all_corners = detect(camera_image(eye))
+for foreign in (0, 1, 2):
+    good = 0
+    for trial in range(200):
+        obj = np.ascontiguousarray(np.concatenate([corners_w[i] for i in all_ids]))
+        img, fake = all_corners.copy(), rng.choice(len(all_ids), foreign, replace=False)
+        for m in fake:  # smaller, turned, at a random place
+            a = rng.uniform(0, 2 * np.pi)
+            turn = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+            img[m] = (img[m] - img[m].mean(axis=0)) @ turn * 0.45 + rng.uniform((100, 100), (1800, 980))
+        used, r, t = np.ones(len(all_ids), np.int32), np.zeros(3), np.zeros(3)
+        rms = lib.ab_solve_markers(ptr(obj, F), ptr(img, F), len(all_ids), ctypes.c_float(5), ptr(K, D), ptr(dist0, D), ptr(used, I), ptr(r, D), ptr(t, D))
+        ok = rms < 1 and set(np.flatnonzero(used == 0)) == set(fake) and np.linalg.norm(-cv2.Rodrigues(r)[0].T @ t - eye) < 5
+        good += ok
+    print(f"{foreign} foreign markers: right ones dropped in {good} of 200")
+    assert good >= (200 if foreign < 2 else 190)
 print("all checks passed")
