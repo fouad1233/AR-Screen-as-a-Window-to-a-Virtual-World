@@ -397,3 +397,12 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - Far away the noise is sideways (x, y), not in depth: small tilt error x distance. Eye jumps when a marker appears or disappears.
 - Latency: 20 flashes, mean 163, median 160, range 149-189 ms.
 - Possible fix: let sigmaMeasurement grow with the distance.
+
+# 31- Less jitter far away, foreign markers dropped (2026-12-31)
+
+- Kalman: sigma_xy(d) = 3 mm * (d / 300 mm)^3, d / 300 limited to 1..2; sigma_z stays 8 mm. In the simulation the PnP noise grows about like d^3.
+  Replay of the recordings of 2026-12-30: 45 cm 0.50 -> 0.39 mm, 58 cm 1.84 -> 1.01 mm (far sphere 12.5 -> 6.6 px), 30 cm the same.
+  Price: filter delay at 58 cm 30 ms (slow) to 55 ms (fast motion), before 3 to 6 ms. Smoother/faster: noiseDistanceMm in EyeTracker (bigger = less smoothing).
+- Refining SQPnP with solvePnPRefineLM changes nothing (same noise), not added.
+- ab_solve_markers: fit worse than 5 px -> leave one marker out at a time, drop the wrong one (at least 3 stay). Snapshot 172449: 135 px -> 0.86 px without marker 12.
+  Test: 1 wrong marker 200/200, 2 wrong 196/200. Costs 0.1 ms on a good frame, 5 ms when a marker is dropped.

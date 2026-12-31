@@ -239,7 +239,9 @@ is exact. Key P switches to a printed A3 frame around the screen (IDs 0--7, 45\,
 
 \textbf{Detection.} OpenCV's \texttt{ArucoDetector} with sub-pixel corner refinement returns the four
 corners of each visible marker. When the camera films its own composited output, smaller nested
-copies of the markers appear; we keep the largest detection of each ID (shoelace area). At least
+copies of the markers appear; we keep the largest detection of each ID (shoelace area). Another print, such as the calibration board, can
+show the ID of a hidden screen marker. If the pose of all markers fits worse than 5\,px, we drop the marker
+without which the rest fits best, and repeat while more than three remain. At least
 two markers (8 points) are required.
 
 \textbf{Pose.} Each detected corner $\vect u_i$ is paired with its model point $\vect X_i$ (in W,
@@ -377,7 +379,8 @@ H=\begin{pmatrix}1&0\end{pmatrix},\qquad R_m=\sigma_m^2,\\
 \hat{\vect s}=\hat{\vect s}^-+\vect k\,\nu,\qquad P=(I-\vect kH)P^-.
 \end{gather}
 $\sigma_a=1000$\,mm/s$^2$ is the expected hand acceleration and $\sigma_m=(3,3,8)$\,mm the
-assumed measurement noise. The filter restarts after a 0.5\,s
+assumed measurement noise. Marker size falls with $1/d$, the certainty of the tilt with $1/d^2$, and a tilt error moves the eye sideways in
+proportion to $d$, so for $x$ and $y$ we use $\sigma_m(d)=\sigma_m\,(d/d_0)^3$ with $d_0=300$\,mm and $d/d_0$ limited to $[1,2]$. The filter restarts after a 0.5\,s
 tracking gap. We also implemented an innovation gate, $d^2=\sum_{axes}\nu^2/S$, compared with a
 $\chi^2_3$ threshold, to drop single-frame outliers. With the guessed $\sigma_m$ it rejected good
 measurements and caused restarts, so it is disabled; only the reprojection check is active.
@@ -385,7 +388,7 @@ measurements and caused restarts, so it is disabled; only the reprojection check
 \textbf{Justification.} A constant-velocity model has no steady-state lag for uniform motion,
 unlike exponential smoothing, which matters because the video link already adds 163\,ms of latency
 (Sec.~\ref{sec:eval}). At 30\,cm the measured noise is small (about 0.1\,mm per axis), so we keep a high gain:
-the filter removes 30--50\,\% of the frame-to-frame steps while adding almost no lag. The filter was
+the filter removes 30--50\,\% of the frame-to-frame steps while adding almost no lag at 30\,cm. The filter was
 also verified offline (\texttt{KalmanFilterCheck.cs}, synthetic data): still jitter
 8.9$\to$4.4\,mm, lag 5.5\,mm at 200\,mm/s, a real 200\,mm jump followed within 10 frames.
 
@@ -505,14 +508,10 @@ derived from the view's aspect ratio in both the markers and the projection, and
 true fullscreen build.
 \item \textbf{Calibration overfit.} The composite quad came out short at the top and bottom. Snapshot
 analysis (Table~\ref{tab:overfit}) traced it to the free $f_x\ne f_y$ of the first calibration.
-\item \textbf{Innovation gate.} With a guessed $\sigma_m$ it rejected good data (see Sec.~\ref{sec:kalman}).
-\item \textbf{Wrong focal length.} Near-frontal snapshots fit almost any $f$; only strong side angles with all
-markers in view showed that 753\,px was wrong (Sec.~\ref{sec:calib}).
 \item \textbf{Shader missing in the build.} The aquarium was magenta in the built application but not in the Editor, because no
 asset referenced its shader. A material asset fixed it, and we now check renders from a built player.
 \item \textbf{Video feedback.} When the composite is shown on the monitor, the camera sees nested
-copies of the markers; keeping the largest detection per ID solved it, and the markers are drawn
-above the video so tracking never loses them.
+marker copies (Sec.~\ref{sec:pose}); the real ones are drawn above the video, so tracking never loses them.
 \end{enumerate}
 
 \begin{table}[h]
@@ -541,11 +540,11 @@ screen normal.
 $(\pm W/2,\pm H/2,0)$ with the estimated pose and measure the distance to the detected corners. The
 true screen corner is the outer corner of the white quiet-zone tile at a corner marker (the tile
 touches the screen edge); we find it in the image by Otsu thresholding a patch and taking the
-extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over 17 snapshots (eye $x$ from $-249$ to
-$+209$\,mm), 61 corners give \textbf{mean 0.88\,px, RMS 1.02\,px, maximum 2.6\,px} in the $1920\times1080$ image; with interim
+extreme bright pixel along the outward diagonal (Fig.~\ref{fig:corners}). Over 18 snapshots (eye $x$ from $-249$ to
+$+209$\,mm), 64 corners give \textbf{mean 0.88\,px, RMS 1.02\,px, maximum 2.6\,px} in the $1920\times1080$ image; with interim
 model 1 it was 1.90\,px RMS on 8 corners. Three corners were skipped because a window reflection covers the black frame next to them. The marker
-corners themselves are fitted with 0.6--1.5\,px RMS. The application rejected the 18th snapshot: a reflection hid one screen marker, and
-the ChArUco board on the desk, which shares its dictionary, supplied the same ID.
+corners themselves are fitted with 0.6--1.5\,px RMS. In one snapshot the ChArUco board on the desk supplied the ID of a hidden marker (135\,px, rejected at the time); without
+it the other seven fit with 0.9\,px.
 
 \textbf{Parallax.} In fish-tank mode the snapshots show the depth spheres on the monitor. We detect each sphere by colour,
 map its image centre to the screen plane with the estimated pose, and compare it with the parallax formula of
@@ -610,6 +609,9 @@ At 30\,cm the picture moves by about one pixel, which is not visible. At 58\,cm 
 sideways (1.0 and 2.4\,mm raw in $x$ and $y$, 0.4\,mm in $z$): a small tilt error hardly changes a frontal image
 but moves the eye by the tilt times the distance. Only 4--6 markers were detected in the two far recordings; when their number
 changes at 58\,cm, the raw eye jumps by 5.3\,mm on average, against 2.7\,mm otherwise.
+The recordings used a constant $\sigma_m$. Replayed offline with $\sigma_m(d)$, the filtered jitter falls to 0.39\,mm at 45\,cm and
+1.01\,mm at 58\,cm (far sphere 2.6 and 6.6\,px), unchanged at 30\,cm. In simulated sideways motion at 58\,cm the filter delay grows from 3 to 30\,ms (peak 94\,mm/s) and from 6 to
+55\,ms (314\,mm/s).
 
 \textbf{Frame rate.} The camera delivers 30\,fps and every frame of the recordings was tracked (784 of 784). Detection, PnP, the
 reprojection check and the filter take 11--14\,ms per frame on
@@ -649,7 +651,7 @@ synthetic arms over the frame.}
 \label{fig:markerless}
 \end{figure}
 
-\textbf{Results.} The reference is the marker pose from the same photo. In all 17 new snapshots the black frame was
+\textbf{Results.} The reference is the marker pose from the same photo. In 17 new snapshots (all but the one with the wrong marker) the black frame was
 found, with the screen corners 0.5--1.3\,px and the eye 0.4--5.8\,mm from the reference. Of 15 older photos with at least two screen
 corners in the picture, 14 were right and one was 25\,px off; with only one corner (4 photos), two were reported as not found and two were
 wrong. To test without markers and with occlusion, we replaced the screen content in these 32 photos and drew two arm-like
@@ -663,10 +665,7 @@ new frames with the final model.
 \begin{itemize}
 \item \textbf{Latency.} 163\,ms, probably mostly from the phone video link, is visible during fast
 motion. The Kalman filter could predict the eye ahead by this time.
-\item \textbf{Marker IDs.} Any other DICT\_4X4\_50 marker in view, such as the calibration board, can replace a hidden screen marker;
-the frame is then rejected. The board should be out of view.
-\item \textbf{Jitter at a distance.} Beyond about 45\,cm the sideways noise becomes visible. The filter uses the same $\sigma_m$ at every
-distance; it should grow with the distance.
+\item \textbf{Jitter at a distance.} Beyond about 45\,cm the sideways noise stays visible; more smoothing would add delay.
 \item \textbf{Marker-less mode.} It needs about half of the screen in view and a picture that is not black. Strong reflections on
 the glass can hide the black frame. The live frames have no reference pose.
 \item \textbf{Compositing.} The homography assumes straight screen edges; lens distortion bends
@@ -679,8 +678,7 @@ virtual world.
 The system turns a laptop screen into a window onto a virtual world: in the measured snapshots the projected screen corners
 match the real ones with 1.0\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
 near and far objects show the predicted parallax within 0.8\,mm, at the camera's full 30\,fps. The system works both as a
-true fish-tank display and as a compositing AR pipeline. Source code, build instructions and
-the measurement scripts (\texttt{evaluate\_recordings.py}, \texttt{focal\_from\_snapshots.py}) are in the project repository.
+true fish-tank display and as a compositing AR pipeline. Code, build instructions and measurement scripts are in the project repository.
 
 \begin{thebibliography}{9}
 \bibitem{ware93} C.~Ware, K.~Arthur, and K.~S.~Booth, ``Fish tank virtual reality,'' in
