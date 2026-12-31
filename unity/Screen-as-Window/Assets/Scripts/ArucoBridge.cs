@@ -35,6 +35,12 @@ public static class ArucoBridge
     [DllImport(Lib)] public static extern int ab_find_screen(byte[] rgba, int width, int height, float[] size, double[] K, double[] dist,
                                                              int track, double[] rvec, double[] tvec, float[] info);
 
+    // Video file (.mp4, native/arucobridge/video.mm). write: one RGBA frame and its time in seconds, 0 if it was skipped.
+    // close returns the number of frames in the file, -1 if it failed.
+    [DllImport(Lib)] public static extern IntPtr ab_video_open(string path, int width, int height);
+    [DllImport(Lib)] public static extern int ab_video_write(IntPtr video, byte[] rgba, int bottomUp, double seconds);
+    [DllImport(Lib)] public static extern int ab_video_close(IntPtr video);
+
     // Camera (OpenCV AVFoundation capture on a background thread, native/arucobridge/camera.mm).
     // ab_camera_find: OpenCV index of the first camera whose name contains `name`, or -1;
     // fills `names` with "index name" lines.

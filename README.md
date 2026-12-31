@@ -84,6 +84,7 @@ The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Came
 | H | hide / show the status text |
 | R | start / stop recording tracking to CSV |
 | S | save the current camera frame + detected corners |
+| V | start / stop a video (`video_<date>.mp4`, no sound): the tracked camera's picture, in composite mode the composite |
 | L | end-to-end latency test (screen flashes 10×) |
 | Esc | quit (built app) |
 

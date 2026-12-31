@@ -16,7 +16,7 @@ public class Compositor : MonoBehaviour
     EyeTracker tracker;
     Camera cam;
     RenderTexture window;
-    Texture2D cameraFrame;
+    Texture2D cameraFrame, output;
     Material material;
     Camera screenCamera;  // composite mode: clears the screen black (Eye Camera draws into `window`)
     long uploadedFrame = -1;
@@ -81,6 +81,23 @@ public class Compositor : MonoBehaviour
         float scale = Mathf.Max((float)Screen.width / cameraFrame.width, (float)Screen.height / cameraFrame.height);
         float w = cameraFrame.width * scale, h = cameraFrame.height * scale;
         Graphics.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), cameraFrame, material);
+    }
+
+    // For VideoRecorder: the composite picture at camera resolution, RGBA, bottom row first. False in fish-tank mode.
+    // `rgba` must hold one camera frame.
+    public bool ReadOutput(byte[] rgba)
+    {
+        if (!composite || cameraFrame == null) return false;
+        int w = cameraFrame.width, h = cameraFrame.height;
+        RenderTexture before = RenderTexture.active, target = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+        Graphics.Blit(cameraFrame, target, material);  // same shader as on the screen
+        RenderTexture.active = target;
+        if (output == null || output.width != w || output.height != h) output = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        output.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+        output.GetRawTextureData<byte>().CopyTo(rgba);
+        RenderTexture.active = before;
+        RenderTexture.ReleaseTemporary(target);
+        return true;
     }
 
     void OnDisable()

@@ -372,7 +372,7 @@ public class EyeTracker : MonoBehaviour
     }
 
     // Editor: recordFolder relative to the project. Build: recordings/ next to the .app (dataPath = X.app/Contents).
-    string RecordFolder() => Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), recordFolder)
+    public string RecordFolder() => Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), recordFolder)
                                                   : Path.Combine(Application.dataPath, "../../recordings");
 
     void StartRecording()

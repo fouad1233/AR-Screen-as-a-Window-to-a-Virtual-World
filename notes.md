@@ -406,3 +406,11 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - Refining SQPnP with solvePnPRefineLM changes nothing (same noise), not added.
 - ab_solve_markers: fit worse than 5 px -> leave one marker out at a time, drop the wrong one (at least 3 stay). Snapshot 172449: 135 px -> 0.86 px without marker 12.
   Test: 1 wrong marker 200/200, 2 wrong 196/200. Costs 0.1 ms on a good frame, 5 ms when a marker is dropped.
+
+# 32- Video of the demo from the app (2026-12-31)
+
+- V starts, V stops: recordings/video_<date>.mp4, 1920x1080 H.264, up to 90 MB per minute, no sound. Starts 1.5 s after the key, so the message is not filmed.
+- Fish-tank mode: the frames of the tracked camera (what the assignment asks for). Composite mode: the composite, read back with the same shader. Both can be in one file.
+- native/arucobridge/video.mm (AVAssetWriter). Every frame has its real time, missing frames don't make the video faster.
+- Tested with a photo as the camera: 266 frames in 8.6 s, longest gap 62 ms, 0 skipped. Longest app frame while recording 16 ms (composite 36 ms). Not yet with the phone.
+- The app stalls for about 1 s when its window loses the focus: don't switch windows while filming.
