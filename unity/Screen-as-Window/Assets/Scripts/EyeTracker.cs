@@ -14,7 +14,7 @@ using UnityEngine.InputSystem;
 public class EyeTracker : MonoBehaviour
 {
     // PhoneCam sends the phone's picture into "OBS Virtual Camera". Part of the name is enough;
-    // all camera names are printed in the Console.
+    // all camera names are printed in the Console. Without it: an iPhone (Continuity Camera), else the first camera. N key: next one.
     public string cameraName = "OBS Virtual Camera";
     public int requestWidth = 1920, requestHeight = 1080;
     // Relative to the Unity project folder.
@@ -42,10 +42,12 @@ public class EyeTracker : MonoBehaviour
 
     [Header("Recording (R key toggles, S key saves one camera frame for diagnosis)")]
     public bool record;
-    public string recordFolder = "../../recordings";  // relative to the Unity project folder (Editor); a build uses recordings/ next to the .app
+    public string recordFolder = "../../recordings";  // relative to the Unity project folder (Editor); a build: see RecordFolder()
 
     // Captured by our plugin (camera.mm): Unity's WebCamTexture got no frames from OBS Virtual Camera.
     IntPtr capture;
+    int cameraIndex;
+    string cameraLabel = "";
     ScreenMarkerOverlay overlay;
     Dictionary<int, Vector3[]> markerCornersW, paperCornersW;
     // Screen: markers drawn on the screen (IDs 10-17). Paper: printed frame (IDs 0-7). None: marker-less. The last two draw nothing.
@@ -91,28 +93,58 @@ public class EyeTracker : MonoBehaviour
     public float ScreenCornersTime { get; private set; } = -1;
     int gameViewW, gameViewH;
 
-    void Start()
+    System.Collections.IEnumerator Start()
     {
         overlay = GetComponent<ScreenMarkerOverlay>();
         paperCornersW = LoadPaperFrame(Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), paperPath)
                                                             : Path.Combine(Application.streamingAssetsPath, "print_markers.json"));
         SetTarget(Target.Screen);
-        // The macOS build (Build > macOS Fullscreen App) copies the calibration into StreamingAssets.
-        LoadCalibration(Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), calibrationPath)
-                                             : Path.Combine(Application.streamingAssetsPath, "camera_calibration.json"));
+        // First start: macOS asks for the camera. Wait for the answer; OpenCV would give up at once.
+        status = "allow camera access (macOS asks once)";
+        yield return Application.RequestUserAuthorization(UserAuthorization.WebCam);
+        string[] cameras = Cameras(out int index);
+        Debug.Log("EyeTracker: cameras (OpenCV index, name):\n" + string.Join("\n", cameras));
+        if (index < 0) index = Array.FindIndex(cameras, c => c.Contains("iPhone"));
+        OpenCamera(Mathf.Max(index, 0));
+    }
 
+    // "index name" of every camera; `preferred` = the one called cameraName, or -1.
+    string[] Cameras(out int preferred)
+    {
         var names = new byte[2048];
-        int index = ArucoBridge.ab_camera_find(cameraName, names, names.Length);
-        Debug.Log("EyeTracker: cameras (OpenCV index, name):\n" + System.Text.Encoding.UTF8.GetString(names).TrimEnd('\0'));
-        if (index < 0) { status = $"no camera named \"{cameraName}\""; Debug.LogError(status); return; }
-        capture = ArucoBridge.ab_camera_open(index, requestWidth, requestHeight);
+        preferred = ArucoBridge.ab_camera_find(cameraName, names, names.Length);
+        return System.Text.Encoding.UTF8.GetString(names).TrimEnd('\0').Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    void OpenCamera(int index)
+    {
+        if (capture != IntPtr.Zero) ArucoBridge.ab_camera_close(capture);
+        capture = IntPtr.Zero;
+        string[] cameras = Cameras(out _);
+        if (cameras.Length == 0) { cameraLabel = ""; status = "no camera found: connect one, then press N"; Debug.LogError(status); return; }
+        cameraIndex = index % cameras.Length;
+        cameraLabel = $"camera {cameras[cameraIndex]} ({cameras.Length} found, N: next)";
+        // The picture size can change, so start again from the unscaled calibration.
+        LoadCalibration(CalibrationFile());
+        kScaled = locked = false;
+        fpsFrames = 0; fpsTime = Time.time;
+        capture = ArucoBridge.ab_camera_open(cameraIndex, requestWidth, requestHeight);
         if (capture == IntPtr.Zero)
         {
-            status = $"can't open camera {index}: allow Unity in System Settings > Privacy & Security > Camera, then restart Unity";
+            status = "can't open this camera: allow the app in System Settings > Privacy & Security > Camera, then press N or start it again";
             Debug.LogError(status);
             return;
         }
-        Debug.Log($"EyeTracker: opened camera {index} ({cameraName})");
+        Debug.Log($"EyeTracker: opened {cameraLabel}");
+    }
+
+    // The macOS build (Build > macOS Fullscreen App) has the calibration of our phone in StreamingAssets.
+    // Another phone: put its camera_calibration.json into the recordings folder.
+    string CalibrationFile()
+    {
+        if (Application.isEditor) return Path.Combine(Directory.GetCurrentDirectory(), calibrationPath);
+        string own = Path.Combine(RecordFolder(), "camera_calibration.json");
+        return File.Exists(own) ? own : Path.Combine(Application.streamingAssetsPath, "camera_calibration.json");
     }
 
     // Both layouts are in W, so the pose, the projection and the composite work the same with either.
@@ -166,6 +198,7 @@ public class EyeTracker : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame) SetTarget(target == Target.Paper ? Target.Screen : Target.Paper);
         if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame) SetTarget(target == Target.None ? Target.Screen : Target.None);
         if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) showStatus = !showStatus;
+        if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame) OpenCamera(cameraIndex + 1);
         appFps = Mathf.Lerp(appFps, 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.05f);
         if (record && csv == null) StartRecording();
         if (!record && csv != null) StopRecording();
@@ -371,9 +404,14 @@ public class EyeTracker : MonoBehaviour
         Debug.Log($"EyeTracker: saved {name}.png/.json ({n} markers)");
     }
 
-    // Editor: recordFolder relative to the project. Build: recordings/ next to the .app (dataPath = X.app/Contents).
-    public string RecordFolder() => Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), recordFolder)
-                                                  : Path.Combine(Application.dataPath, "../../recordings");
+    // Editor: recordFolder relative to the project. Build: recordings/ next to the .app (dataPath = X.app/Contents) if it exists,
+    // else ~/Movies/Screen-as-Window (macOS runs a downloaded app from a read-only place).
+    public string RecordFolder()
+    {
+        if (Application.isEditor) return Path.Combine(Directory.GetCurrentDirectory(), recordFolder);
+        string next = Path.Combine(Application.dataPath, "../../recordings");
+        return Directory.Exists(next) ? next : Path.Combine(Environment.GetEnvironmentVariable("HOME"), "Movies/Screen-as-Window");
+    }
 
     void StartRecording()
     {
@@ -423,7 +461,7 @@ public class EyeTracker : MonoBehaviour
         if (!showStatus) return;
         // Middle of the screen, away from the markers so it can't disturb detection.
         var light = GetComponent<RoomLight>();
-        GUI.Label(new Rect(Screen.width / 2 - 350, Screen.height / 2 - 30, 700, 60), light ? status + "\n" + light.Status : status);
+        GUI.Label(new Rect(Screen.width / 2 - 350, Screen.height / 2 - 50, 700, 80), cameraLabel + "\n" + status + (light ? "\n" + light.Status : ""));
     }
 
     void OnDisable()

@@ -9,6 +9,28 @@ Unity 6 (6000.6.3f1, URP) + our own OpenCV 4.12 binding (`arucobridge.dylib`), m
 
 [![Demo video](https://img.youtube.com/vi/tyj-at6J5tU/maxresdefault.jpg)](https://www.youtube.com/watch?v=tyj-at6J5tU)
 
+## Download and try the app
+
+**[Download Screen-as-Window-macOS.zip](https://github.com/fouad1233/AR-Screen-as-a-Window-to-a-Virtual-World/releases/latest/download/Screen-as-Window-macOS.zip)**
+(Mac with Apple silicon, macOS 14.5 or newer). Unity and OpenCV are not needed.
+
+1. Unzip it and move `Screen-as-Window.app` to Applications.
+2. Open it. It is a student project without a paid Apple certificate, so macOS blocks the first start: click *Done*,
+   then **System Settings › Privacy & Security › Open Anyway**.
+3. Allow camera access (the microphone is only for recording videos with V). The app needs a phone camera that looks at the Mac's screen:
+   - **iPhone**: Continuity Camera (same Apple Account, Wi-Fi and Bluetooth on), or
+   - **any phone**: an app that makes the phone a webcam on the Mac (we use PhoneCam → OBS Virtual Camera).
+
+   The status text in the middle of the screen shows the camera in use; **N** switches to the next one.
+4. Hold the phone sideways, 30–60 cm from the screen, so that it sees the markers, and move it. Look at the phone's
+   picture: the screen should look like a window.
+5. Keys: **Tab** aquarium, **C** composite mode, **M** without markers, **H** hide the text, **Esc** quit
+   ([all keys](#3-run)).
+
+The app reads the screen size from macOS. The camera calibration is the one of our phone: with another phone the effect
+works, but the distance is a little off. For exact results [calibrate](#1-calibrate-the-camera) and copy
+`camera_calibration.json` to `~/Movies/Screen-as-Window/`. Mode M is fitted to the black frame of a 13" MacBook Air.
+
 ## Demo
 
 All pictures are frames from the tracked phone camera, taken from the demo video.
@@ -101,7 +123,8 @@ automatically when the board is still; cover the image corners and tilt the boar
 
 Measure the visible screen area in mm and set it on the **Eye Camera** object:
 `ScreenMarkerOverlay.screenWidthMm`, `OffAxisProjection.screenWidth`, `FishTankWorld.screenWidthMm`
-(default 286.5 mm, MacBook Air 13"). The height follows the Game view's aspect ratio, so the window is
+(default 286.5 mm, MacBook Air 13"). The built app does this by itself with the size macOS reports, if it differs by more
+than 2 mm. The height follows the Game view's aspect ratio, so the window is
 always the visible Game view.
 
 ## 3. Run
@@ -117,10 +140,11 @@ open -a /Applications/Unity/Hub/Editor/6000.6.3f1/Unity.app --args -projectPath 
 `build/Screen-as-Window.app`; open it from Finder and allow camera access. In the Editor,
 `Window › Fullscreen Game View` (⌘⇧⌥F) works too, but macOS keeps the menu bar strip.
 
-The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Camera").
+The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Camera"), else an iPhone, else the first one.
 
 | Key | Action |
 |---|---|
+| N | next camera |
 | C | fish-tank ↔ composite mode |
 | Tab | calibration scene (tunnel, grid, spheres at 10 / 50 / 200 cm) ↔ aquarium |
 | P | markers: drawn on the screen (default) ↔ printed paper frame (`print_markers/print_markers.pdf`, A3 at 100 %) |
@@ -133,7 +157,8 @@ The camera is picked by name (`EyeTracker.cameraName`, default "OBS Virtual Came
 | L | end-to-end latency test (screen flashes 10×) |
 | Esc | quit (built app) |
 
-Recordings go to `recordings/` (Editor) or `build/recordings/` (app).
+Recordings go to `recordings/` (Editor); the app uses a `recordings` folder next to it if there is one (`build/recordings/`),
+else `~/Movies/Screen-as-Window/`.
 
 ## Rebuilding the native plugin
 

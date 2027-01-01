@@ -423,3 +423,11 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 - Check without a microphone: native/arucobridge/test_video.mm (flash + beep once per second): 240 frames, 0 skipped, beep 94 ms after the flash (100 set), also when the sound stops in the middle.
 - Composite: the soft edge now lies outside the screen area (on the black frame). Before, slivers of the white markers showed through along the edge.
 - Composite and fish-tank look the same on purpose: the same view, once drawn into the camera picture, once on the real screen. How to tell: composite has no markers, no status text, no reflections, and a hand in front of the screen is covered (no occlusion). Marker-less (M) is still fish-tank.
+
+# 34- Release of the app (2027-01-01)
+
+- For other Macs: N = next camera (before: only OBS Virtual Camera), screen size from macOS (CGDisplayScreenSize; ours reports 286.9 mm, measured 286.5, kept), tunnel and floor scaled to the screen.
+- First start: the app waits for the answer to the camera question, then opens the camera. OpenCV alone gives up before anybody can click.
+- No `recordings` folder next to the app: files go to ~/Movies/Screen-as-Window. macOS runs a downloaded app from a read-only place.
+- Signed ad hoc, not notarized (needs a paid Apple developer account), so the first start needs "Open Anyway". Apple silicon, macOS 14.5+ (the plugin's minimum).
+- Zip with `ditto -c -k --keepParent` (plain zip can break the signature).

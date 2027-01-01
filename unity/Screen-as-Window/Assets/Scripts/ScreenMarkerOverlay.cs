@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 // Draws ArUco markers on top of the rendered image, at fixed physical spots
@@ -66,8 +67,27 @@ public class ScreenMarkerOverlay : MonoBehaviour
         return corners;
     }
 
+    // Physical size of the main display as macOS knows it (mm).
+    struct SizeMm { public double width, height; }
+    const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    [DllImport(CoreGraphics)] static extern uint CGMainDisplayID();
+    [DllImport(CoreGraphics)] static extern SizeMm CGDisplayScreenSize(uint display);
+
+    // App on another Mac: take its screen size. Within 2 mm of the scene's value it is our screen: keep the measured size.
+    // ponytail: main display only; some projectors report 0 or a wrong size
+    void UseThisScreen()
+    {
+        SizeMm s = CGDisplayScreenSize(CGMainDisplayID());
+        Debug.Log($"ScreenMarkerOverlay: macOS says the screen is {s.width:F1} x {s.height:F1} mm, scene {screenWidthMm} mm");
+        if (s.width < 100 || Mathf.Abs((float)s.width - screenWidthMm) < 2) return;
+        screenWidthMm = (float)s.width; screenHeightMm = (float)s.height;
+        foreach (var p in FindObjectsByType<OffAxisProjection>()) p.screenWidth = screenWidthMm;
+        foreach (var f in FindObjectsByType<FishTankWorld>()) f.screenWidthMm = screenWidthMm;
+    }
+
     void Awake()
     {
+        if (!Application.isEditor) UseThisScreen();
         // One 6x6-pixel texture per marker (black border + 4x4 cells). Point
         // filtering keeps the cells sharp when it is drawn hundreds of pixels wide.
         textures = new Texture2D[Ids.Length];
@@ -94,6 +114,10 @@ public class ScreenMarkerOverlay : MonoBehaviour
 
     void Start()
     {
+        // The tunnel (edges on the screen edges) and the floor grid were built for a 286.5 x 179 mm screen.
+        float sx = screenWidthMm / 286.5f, sy = WindowHeightMm / 179f;
+        GameObject.Find("Tunnel").transform.localScale = new Vector3(sx, sy, 1);
+        GameObject.Find("GroundGrid").transform.localScale = new Vector3(1, sy, 1);
         if (Mathf.Abs(WindowHeightMm - screenHeightMm) > 1f)
             Debug.LogWarning($"Game view is {Screen.width}x{Screen.height}: window is {screenWidthMm} x {WindowHeightMm:F1} mm, " +
                              $"not the full {screenWidthMm} x {screenHeightMm} mm screen. Fine if it spans the full width " +

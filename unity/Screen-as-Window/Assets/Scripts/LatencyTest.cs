@@ -73,8 +73,7 @@ public class LatencyTest : MonoBehaviour
         float mean = 0; foreach (float r in results) mean += r; mean /= results.Count;
         result = $"latency: mean {mean:F0} ms, median {results[results.Count / 2]:F0} ms, min {results[0]:F0}, max {results[results.Count - 1]:F0} ({results.Count} flashes)";
         Debug.Log(result);
-        string folder = Application.isEditor ? Path.Combine(Directory.GetCurrentDirectory(), "../../recordings")
-                                             : Path.Combine(Application.dataPath, "../../recordings");
+        string folder = tracker.RecordFolder();
         Directory.CreateDirectory(folder);
         File.AppendAllText(Path.Combine(folder, "latency.csv"),
             $"{System.DateTime.Now:yyyy-MM-dd HH:mm:ss},{string.Join(" ", results.ConvertAll(r => r.ToString("F0")))},{mean:F1}\n");
