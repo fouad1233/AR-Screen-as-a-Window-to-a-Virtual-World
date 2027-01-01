@@ -9,6 +9,47 @@ Unity 6 (6000.6.3f1, URP) + our own OpenCV 4.12 binding (`arucobridge.dylib`), m
 
 [![Demo video](https://img.youtube.com/vi/tyj-at6J5tU/maxresdefault.jpg)](https://www.youtube.com/watch?v=tyj-at6J5tU)
 
+## Demo
+
+All pictures are frames from the tracked phone camera, taken from the demo video.
+
+**Fish-tank mode**: the laptop itself shows the view that is correct for the camera's position. The calibration
+scene is a 1 m deep tunnel whose front edges lie on the screen edges, with spheres 10 cm (red), 50 cm (yellow) and
+2 m (blue) behind the screen. When the camera moves to the right, the far sphere follows it across the screen and
+the near one almost stays, as behind a real window.
+
+| Camera in front | Camera moved to the right |
+|---|---|
+| ![Tunnel from the front](docs/images/tunnel_front.jpg) | ![Tunnel from the right](docs/images/tunnel_right.jpg) |
+
+**Composite mode** (C): the app replaces the screen area in the camera picture with the virtual world. The markers
+are still on the real screen, but covered in the output.
+
+| Camera in front | Camera higher |
+|---|---|
+| ![Composite from the front](docs/images/composite_front.jpg) | ![Composite from above](docs/images/composite_above.jpg) |
+
+**Aquarium** (Tab): the same geometry with a real scene. You can look around the frame: from the right you see the
+left wall, from above the sand, from below the water surface.
+
+| From the left | From the right |
+|---|---|
+| ![Aquarium from the left](docs/images/aquarium_from_left.jpg) | ![Aquarium from the right](docs/images/aquarium_from_right.jpg) |
+
+| From above | From below |
+|---|---|
+| ![Aquarium from above](docs/images/aquarium_from_above.jpg) | ![Aquarium from below](docs/images/aquarium_from_below.jpg) |
+
+**Without markers** (M): the app follows the black frame of the screen, also when a hand covers part of it.
+
+<img src="docs/images/markerless_hand.jpg" width="480" alt="Tracking without markers, a hand covers a corner of the screen">
+
+**Room light** (O): the light in the aquarium follows the light in the room.
+
+| Lamp on | Lamp off |
+|---|---|
+| ![Aquarium with the lamp on](docs/images/light_on.jpg) | ![Aquarium with the lamp off](docs/images/light_off.jpg) |
+
 ## How it works
 
 Every camera frame:

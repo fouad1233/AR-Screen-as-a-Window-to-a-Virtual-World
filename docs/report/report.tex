@@ -19,8 +19,9 @@
 \title{Screen as a Window to a Virtual World:\\ Camera-Tracked Fish-Tank VR with Off-Axis Rendering and Compositing}
 
 \author{\IEEEauthorblockN{Fouad Aladhami}
-\IEEEauthorblockA{CSE462/562 Augmented Reality, Fall 2026 --- Term Project\\
-Department of Computer Engineering}}
+\IEEEauthorblockA{CSE462/562 Augmented Reality, Fall 2026 --- Term Project, Department of Computer Engineering\\
+Demo video: \url{https://www.youtube.com/watch?v=tyj-at6J5tU}\\
+Code: \url{https://github.com/fouad1233/AR-Screen-as-a-Window-to-a-Virtual-World}}}
 
 \maketitle
 
@@ -70,9 +71,9 @@ publishes the picture as the \emph{OBS Virtual Camera} ($1920\times1080$, landsc
 
 \textbf{Software.} Unity~6 (URP) for rendering and application logic (C\#), OpenCV~4.12~\cite{opencv} for
 vision. The OpenCV-for-Unity asset could not be obtained, so we wrote our own native binding: a
-small C/Objective-C++ library (\texttt{arucobridge.dylib}, OpenCV linked statically) with twelve
-\texttt{extern "C"} functions: six for vision (marker detection, black-frame search, \texttt{solvePnP}, \texttt{projectPoints},
-\texttt{Rodrigues}, \texttt{findHomography}) and six for camera capture on a background thread (AVFoundation),
+small C/Objective-C++ library (\texttt{arucobridge.dylib}, OpenCV linked statically) with 17
+\texttt{extern "C"} functions: seven for vision (marker detection, black-frame search, \texttt{solvePnP}, \texttt{projectPoints},
+\texttt{Rodrigues}, \texttt{findHomography}), six for camera capture on a background thread (AVFoundation) and four for the demo video,
 called from C\# through \texttt{DllImport}. The off-axis matrix is computed in our own code; no
 head-tracking package is used.
 
@@ -678,7 +679,8 @@ virtual world.
 The system turns a laptop screen into a window onto a virtual world: in the measured snapshots the projected screen corners
 match the real ones with 1.0\,px RMS error, the tunnel stays glued to the bezel from strong side angles, and
 near and far objects show the predicted parallax within 0.8\,mm, at the camera's full 30\,fps. The system works both as a
-true fish-tank display and as a compositing AR pipeline. Code, build instructions and measurement scripts are in the project repository.
+true fish-tank display and as a compositing AR pipeline. Code, build instructions, measurement scripts and the demo video
+are in the \href{https://github.com/fouad1233/AR-Screen-as-a-Window-to-a-Virtual-World}{project repository}.
 
 \begin{thebibliography}{9}
 \bibitem{ware93} C.~Ware, K.~Arthur, and K.~S.~Booth, ``Fish tank virtual reality,'' in
