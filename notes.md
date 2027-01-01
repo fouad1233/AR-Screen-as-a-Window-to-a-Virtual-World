@@ -409,8 +409,17 @@ Optical stabilization off, 12 photos: flat board RMS 0.70 px, f 1329. An image c
 
 # 32- Video of the demo from the app (2026-12-31)
 
-- V starts, V stops: recordings/video_<date>.mp4, 1920x1080 H.264, up to 90 MB per minute, no sound. Starts 1.5 s after the key, so the message is not filmed.
+- V starts, V stops: recordings/video_<date>.mp4, 1920x1080 H.264, up to 90 MB per minute, sound see 33. Starts 1.5 s after the key, so the message is not filmed.
 - Fish-tank mode: the frames of the tracked camera (what the assignment asks for). Composite mode: the composite, read back with the same shader. Both can be in one file.
 - native/arucobridge/video.mm (AVAssetWriter). Every frame has its real time, missing frames don't make the video faster.
 - Tested with a photo as the camera: 266 frames in 8.6 s, longest gap 62 ms, 0 skipped. Longest app frame while recording 16 ms (composite 36 ms). Not yet with the phone.
 - The app stalls for about 1 s when its window loses the focus: don't switch windows while filming.
+
+# 33- Sound in the video, composite edge (2027-01-01)
+
+- V also records the Mac's default microphone (AAC). The first start asks for permission; without it the video is silent and the app says so.
+- The camera picture arrives late, so the sound is moved back by VideoRecorder.soundDelay = 0.13 s (latency test 163 ms minus a guess for the screen). Lips before the voice: make it smaller, voice before the lips: larger.
+- No sound track if the microphone delivers nothing: the encoder would wait for it. Starting the encoder takes ~0.6 s, the sound of that time waits in the queue.
+- Check without a microphone: native/arucobridge/test_video.mm (flash + beep once per second): 240 frames, 0 skipped, beep 94 ms after the flash (100 set), also when the sound stops in the middle.
+- Composite: the soft edge now lies outside the screen area (on the black frame). Before, slivers of the white markers showed through along the edge.
+- Composite and fish-tank look the same on purpose: the same view, once drawn into the camera picture, once on the real screen. How to tell: composite has no markers, no status text, no reflections, and a hand in front of the screen is covered (no occlusion). Marker-less (M) is still fish-tank.

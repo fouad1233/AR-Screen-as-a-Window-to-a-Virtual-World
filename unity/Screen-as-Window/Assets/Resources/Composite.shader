@@ -27,7 +27,7 @@ Shader "Hidden/Composite"
                 fixed4 c = tex2D(_MainTex, camUv);
                 float3 p = mul((float3x3)_H, float3(camUv * _CamSize.xy, 1));
                 float2 w = p.xy / p.z;
-                float2 edge = min(w, 1 - w);  // < 0 outside the screen quad
+                float2 edge = min(w, 1 - w) + _Feather;  // soft edge lies on the black frame, so the real screen never shows through
                 float a = _Valid * step(0, p.z) * saturate(min(edge.x, edge.y) / _Feather);
                 return lerp(c, tex2D(_WinTex, w), a);
             }

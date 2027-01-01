@@ -44,11 +44,13 @@ public static class MacBuild
         File.Copy(Path.GetFullPath("../../print_markers/print_markers.json"),
                   Path.Combine(streaming, "print_markers.json"), true);
 
-        // macOS silently denies the camera to an app without NSCameraUsageDescription. Editing Info.plist
+        // macOS silently denies the camera (and microphone) to an app without a usage description. Editing Info.plist
         // breaks the signature, so sign again (ad hoc).
         string plist = Path.Combine(app, "Contents/Info.plist");
         Run("/usr/libexec/PlistBuddy", $"-c \"Delete :NSCameraUsageDescription\" \"{plist}\"", true);
         Run("/usr/libexec/PlistBuddy", $"-c \"Add :NSCameraUsageDescription string 'Tracks the phone camera to find the screen and your eye position.'\" \"{plist}\"");
+        Run("/usr/libexec/PlistBuddy", $"-c \"Delete :NSMicrophoneUsageDescription\" \"{plist}\"", true);
+        Run("/usr/libexec/PlistBuddy", $"-c \"Add :NSMicrophoneUsageDescription string 'Records your voice in the demo video (V key).'\" \"{plist}\"");
         Run("/usr/bin/codesign", $"--force --deep --sign - \"{app}\"");
 
         Debug.Log($"MacBuild: built {app} — open it from Finder (first start asks for camera access). Esc quits.");
