@@ -5,6 +5,10 @@ laptop screen becomes a window into a 3D world rendered with a self-built off-ax
 
 Unity 6 (6000.6.3f1, URP) + our own OpenCV 4.12 binding (`arucobridge.dylib`), macOS on Apple silicon.
 
+**Demo video (3 min):** https://www.youtube.com/watch?v=tyj-at6J5tU
+
+[![Demo video](https://img.youtube.com/vi/tyj-at6J5tU/maxresdefault.jpg)](https://www.youtube.com/watch?v=tyj-at6J5tU)
+
 ## How it works
 
 Every camera frame:
