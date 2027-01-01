@@ -19,7 +19,9 @@ Unity 6 (6000.6.3f1, URP) + our own OpenCV 4.12 binding (`arucobridge.dylib`), m
    then **System Settings › Privacy & Security › Open Anyway**.
 3. Allow camera access (the microphone is only for recording videos with V). The app needs a phone camera that looks at the Mac's screen:
    - **iPhone**: Continuity Camera (same Apple Account, Wi-Fi and Bluetooth on), or
-   - **any phone**: an app that makes the phone a webcam on the Mac (we use PhoneCam → OBS Virtual Camera).
+   - **Android**: our app **[PhoneCam](https://github.com/fouad1233/phone-as-mac-webcam)** ([download](https://github.com/fouad1233/phone-as-mac-webcam/releases/latest)) sends the phone's picture over USB
+     into the OBS Virtual Camera. It needs [OBS](https://obsproject.com) installed, with *Start Virtual Camera* clicked once and
+     USB debugging on the phone; its README shows the steps. This is the setup of the demo video.
 
    The status text in the middle of the screen shows the camera in use; **N** switches to the next one.
 4. Hold the phone sideways, 30–60 cm from the screen, so that it sees the markers, and move it. Look at the phone's
@@ -106,7 +108,7 @@ screen centre, x right, y up, z towards the viewer); virtual world **V** = W wit
 
 Print `print_markers/charuco_board_A4.pdf` at 100 % (11×8 squares of 22 mm, 13.2 mm markers, DICT_4X4_50; an A3
 version with 32 / 19.2 mm is next to it), check that both 100 mm bars are equal, and glue it to something flat. Use the camera
-exactly as in the demo: same app (PhoneCam → OBS Virtual Camera), 1920×1080 landscape, **fixed focus**
+exactly as in the demo: same app ([PhoneCam](https://github.com/fouad1233/phone-as-mac-webcam) → OBS Virtual Camera), 1920×1080 landscape, **fixed focus**
 (50 cm), **both stabilizations off** in PhoneCam (Optical and Digital; Optical is on by default and moves the lens).
 
 ```bash
